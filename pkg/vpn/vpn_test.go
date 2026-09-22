@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
+	"github.com/malwarebytes/mbvpn-linux/pkg/connections"
 )
 
 // Mock DirectoryProvider for error testing
@@ -297,6 +298,33 @@ func TestSanitizeInterfaceName(t *testing.T) {
 			result := sanitizeInterfaceName(tt.hostname)
 			if result != tt.expected {
 				t.Errorf("sanitizeInterfaceName(%s) = %s, expected %s", tt.hostname, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestMatchesConnection(t *testing.T) {
+	tests := []struct {
+		name     string
+		cfg      string
+		conn     connections.Connection
+		expected bool
+	}{
+		{"matching server name", "server1", connections.Connection{ServerName: "server1"}, true},
+		{"matching interface name", "wg0", connections.Connection{InterfaceName: "wg0"}, true},
+		{"non-matching server name", "server2", connections.Connection{ServerName: "server1"}, false},
+		{"non-matching interface name", "wg1", connections.Connection{InterfaceName: "wg0"}, false},
+		{"empty selector", "", connections.Connection{ServerName: "server1", InterfaceName: "wg0"}, true},
+		{"full hostname", "us-nyc-wg-001.example.com", connections.Connection{ServerName: "us-nyc-wg-001", InterfaceName: "us-nyc-wg-001"}, true},
+		{"truncated interface name", "averylongservername123", connections.Connection{ServerName: "averylongservername123", InterfaceName: "averylongserver"}, true},
+		{"full hostname of other server", "us-nyc-wg-002.example.com", connections.Connection{ServerName: "us-nyc-wg-001", InterfaceName: "us-nyc-wg-001"}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := matchesConnection(tt.cfg, tt.conn)
+			if result != tt.expected {
+				t.Errorf("matchesConnection(%s, %+v) = %v, expected %v", tt.cfg, tt.conn, result, tt.expected)
 			}
 		})
 	}
