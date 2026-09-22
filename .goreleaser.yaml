@@ -40,6 +40,12 @@ archives:
       {{- .Version }}_
       {{- .Os }}_
       {{- .Arch }}
+    files:
+      - LICENSE
+      - README.md
+      - src: packaging/systemd/mbvpnd.service
+        dst: .
+        strip_parent: true
 
 checksum:
   name_template: "checksums.txt"
@@ -65,6 +71,12 @@ brews:
     license: "Apache-2.0"
     install: |
       bin.install "mbvpn"
-      sbin.install "mbvpnd"
+      libexec.install "mbvpnd"
+      libexec.install "mbvpnd.service"
     test: |
       system "#{bin}/mbvpn", "version"
+    caveats: |
+      mbvpnd runs as root from a root-owned copy. Initial setup is described in
+      the README. After upgrading with "brew upgrade mbvpn", run:
+        sudo install -D -m 0755 "#{opt_libexec}/mbvpnd" /usr/libexec/mbvpn/mbvpnd
+        sudo systemctl restart mbvpnd.service
