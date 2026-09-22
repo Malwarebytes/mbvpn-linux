@@ -21,6 +21,7 @@ type Vpn interface {
 	Connect(cfg string) error
 	Disconnect(cfg string) error
 	Status() error
+	Close() error
 }
 
 type DefaultVpn struct {

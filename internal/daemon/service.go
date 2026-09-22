@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"sync"
 
 	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
@@ -102,7 +101,7 @@ func (s *Service) logout(uid uint32) (any, *rpc.Error) {
 	if err != nil {
 		return nil, internalError(err)
 	}
-	defer vpnService.(io.Closer).Close()
+	defer vpnService.Close()
 	if err := vpnService.Disconnect(""); err != nil {
 		return nil, userError(err)
 	}
@@ -125,7 +124,7 @@ func (s *Service) connect(ctx context.Context, uid uint32, selector string) (any
 	if err != nil {
 		return nil, internalError(err)
 	}
-	defer vpnService.(io.Closer).Close()
+	defer vpnService.Close()
 	if !sessionService.Active() {
 		return nil, &rpc.Error{Code: "not_authenticated", Message: "there is no active session"}
 	}
@@ -145,7 +144,7 @@ func (s *Service) disconnect(ctx context.Context, uid uint32, server string, all
 	if err != nil {
 		return nil, internalError(err)
 	}
-	defer vpnService.(io.Closer).Close()
+	defer vpnService.Close()
 	if !allOwned && server == "" {
 		return nil, &rpc.Error{Code: "invalid_request", Message: "connection target is required"}
 	}
