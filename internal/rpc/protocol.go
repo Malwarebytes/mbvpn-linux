@@ -11,7 +11,7 @@ import (
 
 const (
 	Version          = 1
-	MaxFrameSize     = 64 * 1024
+	MaxFrameSize     = 1024 * 1024
 	MaxRequestIDSize = 256
 )
 
