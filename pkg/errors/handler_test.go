@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -62,8 +63,8 @@ func TestHandler_Handle_WithUserError(t *testing.T) {
 
 	_, stderr := captureOutput(func() {
 		shouldExit := handler.Handle(userErr)
-		if shouldExit {
-			t.Error("Handle should return false for user errors")
+		if !shouldExit {
+			t.Error("Handle should return true for user errors")
 		}
 	})
 
@@ -150,20 +151,22 @@ func TestHandler_HandleWithMessage(t *testing.T) {
 }
 
 func TestHandler_Fatal(t *testing.T) {
-	// Note: We can't easily test os.Exit(1) in unit tests as it would terminate the test process
-	// In a real scenario, you might use dependency injection or test with build tags
-	// For now, we'll test that Fatal calls Handle
+	if os.Getenv("MBVPN_TEST_FATAL") == "1" {
+		NewHandler().Fatal(NewUserError("test message", nil))
+		return
+	}
 
-	handler := NewHandler()
-	userErr := NewUserError("test message", nil)
+	// Fatal calls os.Exit, so run it in a subprocess and inspect the result.
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHandler_Fatal$")
+	cmd.Env = append(os.Environ(), "MBVPN_TEST_FATAL=1")
+	out, err := cmd.CombinedOutput()
 
-	// This should not cause exit since user errors return false from Handle
-	_, stderr := captureOutput(func() {
-		handler.Fatal(userErr)
-	})
-
-	if !strings.Contains(stderr, "test message") {
-		t.Error("Fatal should call Handle and display the message")
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+		t.Fatalf("Fatal should exit with status 1 for user errors, got err=%v", err)
+	}
+	if !strings.Contains(string(out), "test message") {
+		t.Errorf("Fatal should display the message, got %q", out)
 	}
 }
 
