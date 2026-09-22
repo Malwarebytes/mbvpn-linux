@@ -96,7 +96,16 @@ func (s *Service) login(uid uint32, code string) (any, *rpc.Error) {
 }
 
 func (s *Service) logout(uid uint32) (any, *rpc.Error) {
-	sessionService := s.newSession(uid)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sessionService, vpnService, err := s.newVpn(uid)
+	if err != nil {
+		return nil, internalError(err)
+	}
+	defer vpnService.(io.Closer).Close()
+	if err := vpnService.Disconnect(""); err != nil {
+		return nil, userError(err)
+	}
 	if err := sessionService.Logout(); err != nil {
 		return nil, userError(err)
 	}
