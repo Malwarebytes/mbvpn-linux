@@ -1,8 +1,24 @@
 version: 2
 
 builds:
-  - main: ./cmd/mbvpn
+  - id: mbvpn
+    main: ./cmd/mbvpn
     binary: mbvpn
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+      - "386"
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/malwarebytes/mbvpn-linux/pkg/config.Version={{.Version}}
+  - id: mbvpnd
+    main: ./cmd/mbvpnd
+    binary: mbvpnd
     env:
       - CGO_ENABLED=0
     goos:
@@ -49,5 +65,6 @@ brews:
     license: "Apache-2.0"
     install: |
       bin.install "mbvpn"
+      sbin.install "mbvpnd"
     test: |
       system "#{bin}/mbvpn", "version"
