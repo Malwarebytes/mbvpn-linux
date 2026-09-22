@@ -35,7 +35,7 @@ func (h *Handler) Handle(err error) bool {
 		if h.debug && userErr.Err != nil {
 			log.Errorf("Error details: %v", userErr.Err)
 		}
-		return false // Don't exit for user errors
+		return true
 	}
 
 	// For other errors, log them and show a generic message to the user
@@ -68,7 +68,7 @@ func (h *Handler) Handle(err error) bool {
 		fmt.Fprintf(os.Stderr, "Error details: %v\n", err)
 	}
 
-	return true // Exit with error code for non-user errors
+	return true // Exit with error code
 }
 
 // HandleWithMessage handles an error with a custom message
