@@ -95,15 +95,15 @@ func Select(locations *remote.VpnLocations, name string) *Selection {
 		for _, city := range country.Cities {
 			for _, server := range city.Servers {
 				shortHost, _, _ := strings.Cut(server.Hostname, ".")
-				if server.Hostname == name || shortHost == name {
+				if strings.EqualFold(server.Hostname, name) || strings.EqualFold(shortHost, name) {
 					return &Selection{Server: server, Country: country.Name, City: city.Name}
 				}
 			}
-			if (city.Code == name || city.Name == name) && len(city.Servers) > 0 {
+			if (strings.EqualFold(city.Code, name) || strings.EqualFold(city.Name, name)) && len(city.Servers) > 0 {
 				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}
 			}
 		}
-		if country.Code == name || country.Name == name {
+		if strings.EqualFold(country.Code, name) || strings.EqualFold(country.Name, name) {
 			var available []remote.City
 			for _, city := range country.Cities {
 				if len(city.Servers) > 0 {

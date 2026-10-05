@@ -410,6 +410,16 @@ func TestDefaultServerStorage_GetByServerName(t *testing.T) {
 		}
 	})
 
+	t.Run("Find by mixed-case hostname", func(t *testing.T) {
+		server, err := storage.GetByServerName("VPN01.Us.Example.COM")
+		if err != nil {
+			t.Fatalf("GetByServerName should succeed: %v", err)
+		}
+		if server == nil || server.Hostname != "vpn01.us.example.com" {
+			t.Errorf("GetByServerName(%q) = %+v, want vpn01.us.example.com", "VPN01.Us.Example.COM", server)
+		}
+	})
+
 	t.Run("Server not found", func(t *testing.T) {
 		server, err := storage.GetByServerName("nonexistent")
 		if err != nil {
@@ -463,6 +473,46 @@ func TestSelectReportsLocationOfSelectedServer(t *testing.T) {
 				}
 				if !matched {
 					t.Fatalf("location does not match server: %+v", selected)
+				}
+			}
+		})
+	}
+}
+
+func TestSelectMatchesCaseInsensitively(t *testing.T) {
+	locations := createTestLocations()
+	usServers := []string{"vpn01.us.example.com", "vpn02.us.example.com", "vpn01.lax.example.com"}
+	nycServers := []string{"vpn01.us.example.com", "vpn02.us.example.com"}
+	for _, tt := range []struct {
+		selector string
+		want     []string
+	}{
+		{"VPN01.LAX.EXAMPLE.COM", []string{"vpn01.lax.example.com"}},
+		{"Vpn01.Uk.Example.Com", []string{"vpn01.uk.example.com"}},
+		{"VPN02", []string{"vpn02.us.example.com"}},
+		{"nyc", nycServers},
+		{"lAx", []string{"vpn01.lax.example.com"}},
+		{"new york", nycServers},
+		{"LOS ANGELES", []string{"vpn01.lax.example.com"}},
+		{"us", usServers},
+		{"Uk", []string{"vpn01.uk.example.com"}},
+		{"united states", usServers},
+		{"UNITED KINGDOM", []string{"vpn01.uk.example.com"}},
+	} {
+		t.Run(tt.selector, func(t *testing.T) {
+			for range 50 {
+				selected := Select(locations, tt.selector)
+				if selected == nil {
+					t.Fatalf("Select(%q) = nil, want one of %v", tt.selector, tt.want)
+				}
+				found := false
+				for _, hostname := range tt.want {
+					if selected.Server.Hostname == hostname {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatalf("Select(%q) = %q, want one of %v", tt.selector, selected.Server.Hostname, tt.want)
 				}
 			}
 		})
