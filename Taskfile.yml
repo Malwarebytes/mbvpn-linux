@@ -65,6 +65,27 @@ tasks:
     env:
       MBVPN_TEST_LICENSE_KEY: "{{.MBVPN_TEST_LICENSE_KEY}}"
 
+  install-local:
+    desc: Install mbvpn and mbvpnd from source on this Linux host (systemd) and verify with `mbvpn status`
+    deps: [build-release]
+    platforms: [linux]
+    preconditions:
+      - sh: command -v systemctl >/dev/null
+        msg: systemd (systemctl) is required
+    vars:
+      INSTALL_BIN_DIR: '{{.INSTALL_BIN_DIR | default "/usr/local/bin"}}'
+      INSTALL_USER: '{{.INSTALL_USER | default (env "USER")}}'
+    cmds:
+      - sudo groupadd --system --force mbvpn
+      - sudo usermod -aG mbvpn {{.INSTALL_USER}}
+      - sudo install -D -m 0755 {{.BINARY_NAME}} "{{.INSTALL_BIN_DIR}}/{{.BINARY_NAME}}"
+      - sudo install -D -m 0755 {{.DAEMON_BINARY_NAME}} /usr/libexec/mbvpn/{{.DAEMON_BINARY_NAME}}
+      - sudo install -D -m 0644 packaging/systemd/mbvpnd.service /usr/lib/systemd/system/mbvpnd.service
+      - sudo systemctl daemon-reload
+      - sudo systemctl enable mbvpnd.service
+      - sudo systemctl restart mbvpnd.service
+      - echo "Run 'mbvpn status' to verify the installation"
+
   release-snapshot:
     desc: Build a local snapshot release with goreleaser (no publish)
     cmds:
