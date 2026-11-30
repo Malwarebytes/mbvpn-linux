@@ -60,7 +60,7 @@ changelog:
       - "^ci:"
       - "^test:"
 
-brews:
+homebrew_casks:
   - name: mbvpn
     repository:
       owner: malwarebytes
@@ -68,15 +68,11 @@ brews:
       token: "{{ .Env.MWB_HOMEBREW_TAP }}"
     homepage: "https://github.com/malwarebytes/mbvpn-linux"
     description: "Malwarebytes VPN client for Linux"
-    license: "Apache-2.0"
-    install: |
-      bin.install "mbvpn"
-      libexec.install "mbvpnd"
-      libexec.install "mbvpnd.service"
-    test: |
-      system "#{bin}/mbvpn", "version"
+    binaries:
+      - mbvpn
+      - mbvpnd
     caveats: |
       mbvpnd runs as root from a root-owned copy. Initial setup is described in
       the README. After upgrading with "brew upgrade mbvpn", run:
-        sudo install -D -m 0755 "#{opt_libexec}/mbvpnd" /usr/libexec/mbvpn/mbvpnd
+        sudo install -D -m 0755 "#{HOMEBREW_PREFIX}/bin/mbvpnd" /usr/libexec/mbvpn/mbvpnd
         sudo systemctl restart mbvpnd.service

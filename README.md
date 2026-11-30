@@ -27,8 +27,8 @@ The `mbvpn` client is unprivileged. Install and authorize the daemon once:
 ```bash
 sudo groupadd --system mbvpn
 sudo usermod -aG mbvpn "$USER"
-sudo install -D -m 0755 "$(brew --prefix mbvpn)/libexec/mbvpnd" /usr/libexec/mbvpn/mbvpnd
-sudo install -D -m 0644 "$(brew --prefix mbvpn)/libexec/mbvpnd.service" /usr/lib/systemd/system/mbvpnd.service
+sudo install -D -m 0755 "$(brew --prefix)/bin/mbvpnd" /usr/libexec/mbvpn/mbvpnd
+sudo install -D -m 0644 "$(brew --caskroom)"/mbvpn/*/mbvpnd.service /usr/lib/systemd/system/mbvpnd.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now mbvpnd.service
 ```
@@ -41,7 +41,7 @@ executed from the user-writable Homebrew prefix. After `brew upgrade mbvpn`,
 refresh that copy and restart the service:
 
 ```bash
-sudo install -D -m 0755 "$(brew --prefix mbvpn)/libexec/mbvpnd" /usr/libexec/mbvpn/mbvpnd
+sudo install -D -m 0755 "$(brew --prefix)/bin/mbvpnd" /usr/libexec/mbvpn/mbvpnd
 sudo systemctl restart mbvpnd.service
 ```
 
