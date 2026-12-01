@@ -1,0 +1,28 @@
+name: Go Check
+
+on:
+  pull_request:
+    branches: [trunk]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go-check:
+    name: Run Go checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache: true
+
+      - name: Install Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.54.0
+
+      - name: Run Go checks
+        run: task go-check
