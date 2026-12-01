@@ -51,6 +51,9 @@ checksum:
   name_template: "checksums.txt"
 
 release:
+  # Tags with a suffix (v0.3.0-rc.1) are published as pre-releases, which GitHub
+  # never serves as "latest".
+  prerelease: auto
   # Published at /releases/latest/download/install.sh for the one-line installer.
   extra_files:
     - glob: install.sh
