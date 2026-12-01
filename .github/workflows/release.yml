@@ -16,11 +16,14 @@ jobs:
   goreleaser-check:
     uses: ./.github/workflows/goreleaser-check.yml
 
+  go-check:
+    uses: ./.github/workflows/go-check.yml
+
   installation-test:
     uses: ./.github/workflows/installation-test.yml
 
   release:
-    needs: [unit-tests, goreleaser-check, installation-test]
+    needs: [unit-tests, goreleaser-check, go-check, installation-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
