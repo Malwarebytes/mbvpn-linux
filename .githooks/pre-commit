@@ -4,8 +4,9 @@
 # Skip once with: git commit --no-verify
 set -eu
 
-# Only run when the commit touches Go sources or module files.
-if ! git diff --cached --name-only --diff-filter=ACMR | grep -qE '(\.go|(^|/)go\.(mod|sum))$'; then
+# Only run when the commit touches Go sources or module files, including
+# deletions, which can break package references or leave go.mod untidy.
+if ! git diff --cached --name-only | grep -qE '(\.go|(^|/)go\.(mod|sum))$'; then
   exit 0
 fi
 
