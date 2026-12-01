@@ -390,7 +390,7 @@ func TestVpnClientDefaults_JSONSerialization(t *testing.T) {
 
 func TestEmptyStructs_JSONSerialization(t *testing.T) {
 	// Test that empty structs can be marshaled/unmarshaled
-	tests := []interface{}{
+	tests := []any{
 		ErrorResponse{},
 		RegisterDeviceInput{},
 		ActivateDeviceInput{},

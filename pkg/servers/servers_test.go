@@ -454,7 +454,7 @@ func TestRandomInt(t *testing.T) {
 
 	t.Run("Random int within range", func(t *testing.T) {
 		max := 10
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			result := randomInt(max)
 			if result < 0 || result >= max {
 				t.Errorf("randomInt(%d) returned %d, should be 0 <= result < %d", max, result, max)
@@ -487,7 +487,7 @@ func TestRandomInt(t *testing.T) {
 		max := 10
 		results := make(map[int]bool)
 
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			result := randomInt(max)
 			results[result] = true
 		}

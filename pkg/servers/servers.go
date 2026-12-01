@@ -81,7 +81,7 @@ func (s *DefaultServerStorage) GetByServerName(name string) (*remote.Server, err
 	for _, country := range locations.Countries {
 		for _, city := range country.Cities {
 			for _, server := range city.Servers {
-				shortHost := strings.Split(server.Hostname, ".")[0]
+				shortHost, _, _ := strings.Cut(server.Hostname, ".")
 				if server.Hostname == name || shortHost == name {
 					return &server, nil
 				}
