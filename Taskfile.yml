@@ -24,6 +24,11 @@ tasks:
         -o {{.BINARY_NAME}}
         -gcflags="{{.DEBUG_GCFLAGS}}"
         ./cmd/mbvpn
+      - >-
+        go build {{.GOFLAGS}}
+        -o {{.DAEMON_BINARY_NAME}}
+        -gcflags="{{.DEBUG_GCFLAGS}}"
+        ./cmd/mbvpnd
 
   build-release:
     desc: Build release version with optimizations
@@ -65,13 +70,25 @@ tasks:
     env:
       MBVPN_TEST_LICENSE_KEY: "{{.MBVPN_TEST_LICENSE_KEY}}"
 
-  install-local:
-    desc: Install mbvpn and mbvpnd from source on this Linux host (systemd) and verify with `mbvpn status`
-    deps: [build-release]
+  install-local:release:
+    desc: Build release binaries and install them on this Linux host or container
+    aliases: [install-local]
     platforms: [linux]
-    preconditions:
-      - sh: command -v systemctl >/dev/null
-        msg: systemd (systemctl) is required
+    cmds:
+      - task: build-release
+      - task: install-local:common
+
+  install-local:debug:
+    desc: Build debug binaries (no optimizations, with symbols) and install them on this Linux host or container
+    platforms: [linux]
+    cmds:
+      - task: build-debug
+      - task: install-local:common
+
+  install-local:common:
+    desc: Install already built mbvpn and mbvpnd (systemd, or a container without it)
+    internal: true
+    platforms: [linux]
     vars:
       INSTALL_BIN_DIR: '{{.INSTALL_BIN_DIR | default "/usr/local/bin"}}'
       INSTALL_USER: '{{.INSTALL_USER | default (env "USER")}}'
@@ -81,9 +98,27 @@ tasks:
       - sudo install -D -m 0755 {{.BINARY_NAME}} "{{.INSTALL_BIN_DIR}}/{{.BINARY_NAME}}"
       - sudo install -D -m 0755 {{.DAEMON_BINARY_NAME}} /usr/libexec/mbvpn/{{.DAEMON_BINARY_NAME}}
       - sudo install -D -m 0644 packaging/systemd/mbvpnd.service /usr/lib/systemd/system/mbvpnd.service
-      - sudo systemctl daemon-reload
-      - sudo systemctl enable mbvpnd.service
-      - sudo systemctl restart mbvpnd.service
+      # With systemd: install and (re)start the service.
+      - cmd: sudo systemctl daemon-reload
+        if: '[ -d /run/systemd/system ]'
+      - cmd: sudo systemctl enable mbvpnd.service
+        if: '[ -d /run/systemd/system ]'
+      - cmd: sudo systemctl restart mbvpnd.service
+        if: '[ -d /run/systemd/system ]'
+      # Without systemd (e.g. Docker): run the daemon directly as root in the background.
+      - cmd: sudo mkdir -p /run/mbvpn /var/lib/mbvpn
+        if: '[ ! -d /run/systemd/system ]'
+      - cmd: |
+          sudo pkill -x {{.DAEMON_BINARY_NAME}} || true
+          for _ in $(seq 50); do
+            pgrep -x {{.DAEMON_BINARY_NAME}} >/dev/null || break
+            sleep 0.1
+          done
+        if: '[ ! -d /run/systemd/system ]'
+      - cmd: >-
+          sudo sh -c 'setsid nohup /usr/libexec/mbvpn/{{.DAEMON_BINARY_NAME}}
+          >/tmp/{{.DAEMON_BINARY_NAME}}.log 2>&1 </dev/null &'
+        if: '[ ! -d /run/systemd/system ]'
       - echo "Run 'mbvpn status' to verify the installation"
 
   release-snapshot:
