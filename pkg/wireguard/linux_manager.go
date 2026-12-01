@@ -60,8 +60,7 @@ func (m *LinuxManager) RemoveInterface(name string) error {
 	link, err := netlink.LinkByName(name)
 	if err != nil {
 		// Interface doesn't exist - not an error
-		var linkNotFoundErr netlink.LinkNotFoundError
-		if errors.As(err, &linkNotFoundErr) {
+		if _, ok := errors.AsType[netlink.LinkNotFoundError](err); ok {
 			return nil
 		}
 		return fmt.Errorf("failed to find interface %s: %w", name, err)
@@ -394,8 +393,7 @@ func (m *LinuxManager) ListDevices() ([]string, error) {
 func (m *LinuxManager) IsInterfaceUp(name string) (bool, error) {
 	link, err := netlink.LinkByName(name)
 	if err != nil {
-		var linkNotFoundErr netlink.LinkNotFoundError
-		if errors.As(err, &linkNotFoundErr) {
+		if _, ok := errors.AsType[netlink.LinkNotFoundError](err); ok {
 			return false, nil
 		}
 		return false, fmt.Errorf("failed to find interface %s: %w", name, err)

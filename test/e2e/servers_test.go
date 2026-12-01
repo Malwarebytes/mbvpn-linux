@@ -12,13 +12,13 @@ func TestServersCommandWithSession(t *testing.T) {
 		// Since servers shows the most comprehensive view (cities + server details)
 		// We expect it to potentially show server names, cities, and connection info
 	}
-	
+
 	unexpectedContent := []string{
 		"no active session",
 		"Error:",
 		"panic:",
 	}
-	
+
 	testServerCommandWithSession(t, "servers", expectedContent, unexpectedContent)
 }
 
@@ -29,7 +29,7 @@ func TestServersCommandNoSession(t *testing.T) {
 
 	// Execute the servers command without creating a session
 	output, err := execCommand(t, []string{"servers"}, homeDir)
-	
+
 	// Servers command works without session (uses cached data)
 	if err != nil {
 		t.Errorf("Servers command failed unexpectedly: %v", err)
@@ -63,7 +63,7 @@ func TestServersCommandComprehensiveOutput(t *testing.T) {
 
 	// Execute the servers command
 	output, err := execCommand(t, []string{"servers"}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("Servers command failed with error: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestServersCommandComprehensiveOutput(t *testing.T) {
 	// Servers command should show the most detailed information
 	// It calls vpn.Servers(true, true) which means cities=true, details=true
 	// This should be the most comprehensive output compared to countries and cities
-	
+
 	// The output should not be empty for a properly functioning command
 	if strings.TrimSpace(output) == "" {
 		t.Errorf("Servers command produced empty output")
@@ -93,7 +93,7 @@ func TestServersCommandWithTraceFlag(t *testing.T) {
 
 	// Execute the servers command with trace flag
 	output, err := execCommand(t, []string{"servers", "--trace"}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("Servers command with trace flag failed with error: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestServersCommandInvalidFlag(t *testing.T) {
 
 	// Execute the servers command with invalid flag
 	output, err := execCommand(t, []string{"servers", "--invalid-flag"}, homeDir)
-	
+
 	// Should fail with error
 	if err == nil {
 		t.Errorf("Servers command with invalid flag should fail, but succeeded with output: %s", output)

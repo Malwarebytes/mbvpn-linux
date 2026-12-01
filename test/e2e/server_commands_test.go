@@ -10,7 +10,7 @@ import (
 // testServerCommandWithSession tests a server-related command with an active session
 func testServerCommandWithSession(t *testing.T, command string, expectedContent []string, unexpectedContent []string) {
 	t.Helper()
-	
+
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
@@ -20,7 +20,7 @@ func testServerCommandWithSession(t *testing.T, command string, expectedContent 
 
 	// Execute the command
 	output, err := execCommand(t, []string{command}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("%s command with active session failed with error: %v", command, err)
 	}
@@ -43,14 +43,14 @@ func testServerCommandWithSession(t *testing.T, command string, expectedContent 
 // testServerCommandNoSession tests a server-related command without an active session
 func testServerCommandNoSession(t *testing.T, command string) {
 	t.Helper()
-	
+
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
 
 	// Execute the command without creating a session
 	output, err := execCommand(t, []string{command}, homeDir)
-	
+
 	// Command exits with error code 1 but prints error message
 	if err == nil {
 		t.Errorf("%s command without session should fail, but succeeded with output: %s", command, output)
@@ -70,7 +70,7 @@ func testServerCommandNoSession(t *testing.T, command string) {
 // testServerCommandWithDebugFlag tests a server-related command with debug flag
 func testServerCommandWithDebugFlag(t *testing.T, command string) {
 	t.Helper()
-	
+
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
@@ -80,7 +80,7 @@ func testServerCommandWithDebugFlag(t *testing.T, command string) {
 
 	// Execute the command with debug flag
 	output, err := execCommand(t, []string{command, "--debug"}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("%s command with debug flag failed with error: %v", command, err)
 	}
@@ -94,14 +94,14 @@ func testServerCommandWithDebugFlag(t *testing.T, command string) {
 // testServerCommandHelp tests help output for a server-related command
 func testServerCommandHelp(t *testing.T, command string, expectedDescription string) {
 	t.Helper()
-	
+
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
 
 	// Execute the command with help flag
 	output, err := execCommand(t, []string{command, "--help"}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("%s command help failed with error: %v", command, err)
 	}
@@ -125,7 +125,7 @@ func testServerCommandHelp(t *testing.T, command string, expectedDescription str
 // testServerCommandOutputStructure tests the basic output structure
 func testServerCommandOutputStructure(t *testing.T, command string) {
 	t.Helper()
-	
+
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
@@ -135,7 +135,7 @@ func testServerCommandOutputStructure(t *testing.T, command string) {
 
 	// Execute the command
 	output, err := execCommand(t, []string{command}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("%s command failed with error: %v", command, err)
 	}
