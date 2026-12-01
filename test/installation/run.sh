@@ -72,13 +72,15 @@ installer --version "${VERSION}"
 check "service is still running" service_active
 
 step "Install with a wrong checksum"
+# Keep the real file names in checksums.txt but replace every digest with zeros.
 c sh -c "mkdir -p /tmp/bad/download/v${VERSION} \
     && ln -sf /releases/download/v${VERSION}/*.tar.gz /tmp/bad/download/v${VERSION}/ \
-    && echo 'deadbeef  x' > /tmp/bad/download/v${VERSION}/checksums.txt"
+    && sed 's/^[0-9a-f]*/0000000000000000000000000000000000000000000000000000000000000000/' \
+        /releases/download/v${VERSION}/checksums.txt > /tmp/bad/download/v${VERSION}/checksums.txt"
 rc=0
 out=$(c env MBVPN_RELEASES_URL=file:///tmp/bad sh /install.sh --version "${VERSION}" 2>&1) || rc=$?
 check "installer exits with an error" test "${rc}" -ne 0
-check "error mentions the checksum" sh -c 'echo "$1" | grep -q checksum' _ "${out}"
+check "error reports a checksum mismatch" sh -c 'echo "$1" | grep -q "checksum mismatch"' _ "${out}"
 
 step "Uninstall"
 installer --uninstall
