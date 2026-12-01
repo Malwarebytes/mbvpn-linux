@@ -1,4 +1,4 @@
-FROM docker.io/golang:1.24
+FROM docker.io/golang:1.27
 
 RUN apt-get update && apt-get install -y \
     curl \

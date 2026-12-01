@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -31,13 +32,7 @@ func TestGetArchitecture(t *testing.T) {
 	}
 	// Common architectures
 	validArchs := []string{"amd64", "386", "arm64", "arm", "ppc64le", "s390x"}
-	isValid := false
-	for _, valid := range validArchs {
-		if arch == valid {
-			isValid = true
-			break
-		}
-	}
+	isValid := slices.Contains(validArchs, arch)
 	if !isValid {
 		t.Logf("Warning: Unusual architecture: %s", arch)
 	}

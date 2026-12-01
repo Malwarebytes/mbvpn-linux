@@ -335,7 +335,7 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 // Linux interface names are limited to 15 characters
 func sanitizeInterfaceName(hostname string) string {
 	// Extract just the server name part (before the first dot)
-	name := strings.Split(hostname, ".")[0]
+	name, _, _ := strings.Cut(hostname, ".")
 
 	// Replace any non-alphanumeric characters with empty string
 	var sanitized strings.Builder

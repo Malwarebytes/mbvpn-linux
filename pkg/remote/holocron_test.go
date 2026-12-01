@@ -54,16 +54,16 @@ func TestApiSuccessCases(t *testing.T) {
 	testCases := []struct {
 		name     string
 		response string
-		testFunc func(*DefaultHolocron) (interface{}, error)
-		validate func(t *testing.T, result interface{})
+		testFunc func(*DefaultHolocron) (any, error)
+		validate func(t *testing.T, result any)
 	}{
 		{
 			name:     "RegisterDevice",
 			response: `{"data": {"registerDevice": {"device": {"installationToken": "mock-token"}}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.RegisterDevice()
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				token := result.(string)
 				assert.Equal(t, "mock-token", token)
 			},
@@ -71,10 +71,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "ActivateDevice",
 			response: `{"data": {"activateDevice": {"deviceModules": {"privacy": {"status": "licensed", "termEndsOn": "2025-12-31"}}}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.ActivateDevice("mock-token", "mock-code")
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				deviceModule := result.(*DeviceModule)
 				assert.Equal(t, DeviceStatusLicensed, deviceModule.Status)
 			},
@@ -82,10 +82,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "DeactivateDevice",
 			response: `{"data": {"deactivateDevice": {"deviceModules": {"privacy": {"status": "unknown", "termEndsOn": "2025-12-31"}}}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.DeactivateDevice("mock-token")
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				deviceModule := result.(*DeviceModule)
 				assert.Equal(t, DeviceStatusUnknown, deviceModule.Status)
 			},
@@ -93,10 +93,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "CheckDevice",
 			response: `{"data": {"checkDevice": {"deviceModules": {"privacy": {"status": "licensed", "termEndsOn": "2025-12-31"}}}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.CheckDevice("mock-token")
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				deviceModule := result.(*DeviceModule)
 				assert.Equal(t, DeviceStatusLicensed, deviceModule.Status)
 			},
@@ -104,10 +104,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "VpnRegisterPublicKey",
 			response: `{"data": {"vpnRegisterPublicKey": {"ipv4": "mock-ipv4", "ipv6": "mock-ipv6", "keyExpirationHours": 24}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.VpnRegisterPublicKey("mock-token", "mock-key")
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				vpnIpAddresses := result.(*VpnIpAddresses)
 				assert.Equal(t, "mock-ipv4", vpnIpAddresses.IpV4)
 				assert.Equal(t, "mock-ipv6", vpnIpAddresses.IpV6)
@@ -117,10 +117,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "GetVpnNetworkDetails",
 			response: `{"data": {"vpnNetworkDetails": {"ip": "mock-ip", "vpnEnabled": true, "geo": {"country": "mock-country", "city": "mock-city", "latitude": 1.23, "longitude": 4.56}}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnNetworkDetails()
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				details := result.(*VpnNetworkDetails)
 				assert.Equal(t, "mock-ip", details.Ip)
 				assert.True(t, details.VpnEnabled)
@@ -133,10 +133,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "GetVpnLocations",
 			response: `{"data": {"vpnLocations": {"countries": [{"code": "mock-code", "name": "mock-name", "defaultCity": "mock-city", "cities": [{"code": "mock-city-code", "unLocode": "mock-unlocode", "name": "mock-city-name", "latitude": 1.23, "longitude": 4.56, "servers": [{"hostname": "mock-hostname", "ipv4AddrIn": "mock-ipv4", "ipv6AddrIn": "mock-ipv6", "weight": 1, "publicKey": "mock-public-key", "portRanges": [{"from": 1000, "to": 2000}], "multihopPort": 3000, "ipv4Gateway": "mock-ipv4-gateway", "ipv6Gateway": "mock-ipv6-gateway"}]}]}]}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnLocations()
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				vpnLocations := result.(*VpnLocations)
 				assert.Equal(t, "mock-code", vpnLocations.Countries[0].Code)
 				assert.Equal(t, "mock-name", vpnLocations.Countries[0].Name)
@@ -148,10 +148,10 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "GetVpnClientDefaults",
 			response: `{"data": {"vpnClientDefaults": {"ipv4": {"maskAll": "true", "mtu": 1500, "maskNolocal": "false"}, "ipv6": {"maskAll": "true", "mtu": 1500, "maskNolocal": "false"}, "keyExpirationHours": 24}}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnClientDefaults()
 			},
-			validate: func(t *testing.T, result interface{}) {
+			validate: func(t *testing.T, result any) {
 				defaults := result.(*VpnClientDefaults)
 				assert.Equal(t, "true", defaults.IPv4.MaskAll)
 				assert.Equal(t, 1500, defaults.IPv4.MTU)
@@ -165,15 +165,15 @@ func TestApiSuccessCases(t *testing.T) {
 		{
 			name:     "DoRequest",
 			response: `{"data": {"response": "mock-response"}}`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
-				var body map[string]interface{}
-				var result map[string]interface{}
+			testFunc: func(api *DefaultHolocron) (any, error) {
+				var body map[string]any
+				var result map[string]any
 				err := api.doRequest("", &body, &result)
 				return result, err
 			},
-			validate: func(t *testing.T, result interface{}) {
-				resultMap := result.(map[string]interface{})
-				assert.Equal(t, "mock-response", resultMap["data"].(map[string]interface{})["response"])
+			validate: func(t *testing.T, result any) {
+				resultMap := result.(map[string]any)
+				assert.Equal(t, "mock-response", resultMap["data"].(map[string]any)["response"])
 			},
 		},
 	}
@@ -194,61 +194,61 @@ func TestApiErrorCases(t *testing.T) {
 	testCases := []struct {
 		name     string
 		response string
-		testFunc func(*DefaultHolocron) (interface{}, error)
+		testFunc func(*DefaultHolocron) (any, error)
 	}{
 		{
 			name:     "RegisterDevice",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.RegisterDevice()
 			},
 		},
 		{
 			name:     "ActivateDevice",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.ActivateDevice("", "")
 			},
 		},
 		{
 			name:     "DeactivateDevice",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.DeactivateDevice("")
 			},
 		},
 		{
 			name:     "CheckDevice",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.CheckDevice("")
 			},
 		},
 		{
 			name:     "VpnRegisterPublicKey",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.VpnRegisterPublicKey("", "")
 			},
 		},
 		{
 			name:     "GetVpnNetworkDetails",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnNetworkDetails()
 			},
 		},
 		{
 			name:     "GetVpnLocations",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnLocations()
 			},
 		},
 		{
 			name:     "GetVpnClientDefaults",
 			response: `{ "errors": [ { "message": "mock-error" } ] }`,
-			testFunc: func(api *DefaultHolocron) (interface{}, error) {
+			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnClientDefaults()
 			},
 		},
@@ -299,8 +299,8 @@ func TestDoRequestMachineIdError(t *testing.T) {
 	failingProvider := &MockMachineIdProvider{shouldFail: true}
 	api := NewMockHolocron(mockServer.URL, failingProvider)
 
-	var body map[string]interface{}
-	var result map[string]interface{}
+	var body map[string]any
+	var result map[string]any
 	err := api.doRequest("mock-token", &body, &result)
 
 	assert.Error(t, err)
@@ -317,10 +317,10 @@ func TestDoRequestInvalidBody(t *testing.T) {
 	api := NewMockHolocron(mockServer.URL, &MockMachineIdProvider{})
 
 	// Create a body that can't be marshaled to JSON
-	invalidBody := map[string]interface{}{
+	invalidBody := map[string]any{
 		"func": func() {}, // Functions can't be marshaled to JSON
 	}
-	var result map[string]interface{}
+	var result map[string]any
 	err := api.doRequest("mock-token", &invalidBody, &result)
 
 	assert.Error(t, err)
@@ -334,8 +334,8 @@ func TestDoRequestNewRequestError(t *testing.T) {
 		mIdProvider: &MockMachineIdProvider{},
 	}
 
-	var body map[string]interface{}
-	var result map[string]interface{}
+	var body map[string]any
+	var result map[string]any
 	err := api.doRequest("mock-token", &body, &result)
 
 	assert.Error(t, err)
@@ -361,8 +361,8 @@ func TestDoRequestParseResponseError(t *testing.T) {
 		mIdProvider: &MockMachineIdProvider{},
 	}
 
-	var body map[string]interface{}
-	var result map[string]interface{}
+	var body map[string]any
+	var result map[string]any
 	err := api.doRequest("mock-token", &body, &result)
 
 	assert.Error(t, err)
@@ -388,8 +388,8 @@ func TestDoRequestReadBodyError(t *testing.T) {
 		mIdProvider: &MockMachineIdProvider{},
 	}
 
-	var body map[string]interface{}
-	var result map[string]interface{}
+	var body map[string]any
+	var result map[string]any
 	err := api.doRequest("mock-token", &body, &result)
 
 	assert.Error(t, err)
@@ -402,8 +402,8 @@ func TestDoRequestBadURL(t *testing.T) {
 		mIdProvider: &MockMachineIdProvider{},
 	}
 
-	var body map[string]interface{}
-	var result map[string]interface{}
+	var body map[string]any
+	var result map[string]any
 	err := api.doRequest("mock-token", &body, &result)
 
 	assert.Error(t, err)
@@ -438,15 +438,15 @@ func TestDoRequestVariants(t *testing.T) {
 			mockServer, api := setupMockServer(tc.response)
 			defer mockServer.Close()
 
-			var body map[string]interface{}
-			var result map[string]interface{}
+			var body map[string]any
+			var result map[string]any
 			err := api.doRequest("", &body, &result)
 
 			if tc.wantErr {
 				assert.Error(t, err)
 			} else {
 				assert.NoError(t, err)
-				assert.Equal(t, "mock-response", result["data"].(map[string]interface{})["response"])
+				assert.Equal(t, "mock-response", result["data"].(map[string]any)["response"])
 			}
 		})
 	}

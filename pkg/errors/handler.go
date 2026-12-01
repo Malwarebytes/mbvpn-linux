@@ -93,9 +93,8 @@ func (h *Handler) HandleWithMessage(err error, message string) bool {
 
 // userError extracts a UserError from an error chain if present
 func userError(err error) *UserError {
-	var ue *UserError
 	if err != nil {
-		if errors.As(err, &ue) {
+		if ue, ok := errors.AsType[*UserError](err); ok {
 			return ue
 		}
 	}

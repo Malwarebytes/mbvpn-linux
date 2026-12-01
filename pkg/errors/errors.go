@@ -149,8 +149,7 @@ func IsUserError(err error) bool {
 
 // GetUserErrorMessage gets the user-friendly message from an error
 func GetUserErrorMessage(err error) string {
-	var ue *UserError
-	if errors.As(err, &ue) {
+	if ue, ok := errors.AsType[*UserError](err); ok {
 		return ue.Message
 	}
 	return "An unexpected error occurred"

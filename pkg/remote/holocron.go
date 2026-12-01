@@ -33,7 +33,7 @@ type Holocron interface {
 	GetVpnLocations() (*VpnLocations, error)
 	GetVpnClientDefaults() (*VpnClientDefaults, error)
 
-	doRequest(installationToken string, body *map[string]interface{}, responseBody any) error
+	doRequest(installationToken string, body *map[string]any, responseBody any) error
 }
 
 type DefaultHolocron struct {
@@ -55,7 +55,7 @@ func (api *DefaultHolocron) RegisterDevice() (string, error) {
 		ProductVersion: productVersion,
 		Modules:        []ProductModule{ProductModulePrivacy},
 	}
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       mutation RegisterDevice($input: RegisterDeviceInput!) {
         registerDevice(input: $input) {
@@ -65,7 +65,7 @@ func (api *DefaultHolocron) RegisterDevice() (string, error) {
         }
       }
     `,
-		"variables": map[string]interface{}{
+		"variables": map[string]any{
 			"input": input,
 		},
 	}
@@ -90,7 +90,7 @@ func (api *DefaultHolocron) ActivateDevice(installationToken string, code string
 		OneTimeToken:     code,
 	}
 
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       mutation ActivateDevice($input: ActivateDeviceInput!) {
         activateDevice(input: $input) {
@@ -103,7 +103,7 @@ func (api *DefaultHolocron) ActivateDevice(installationToken string, code string
         }
       }
     `,
-		"variables": map[string]interface{}{
+		"variables": map[string]any{
 			"input": input,
 		},
 	}
@@ -125,7 +125,7 @@ func (api *DefaultHolocron) CheckDevice(installationToken string) (*DeviceModule
 		Modules: []ProductModule{ProductModulePrivacy},
 	}
 
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       mutation CheckDevice($input: CheckDeviceInput!) {
         checkDevice(input: $input) {
@@ -138,7 +138,7 @@ func (api *DefaultHolocron) CheckDevice(installationToken string) (*DeviceModule
         }
       }
     `,
-		"variables": map[string]interface{}{
+		"variables": map[string]any{
 			"input": input,
 		},
 	}
@@ -161,7 +161,7 @@ func (api *DefaultHolocron) DeactivateDevice(installationToken string) (*DeviceM
 		DeactivationMode: DeactivationModePassive,
 	}
 
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       mutation DeactivateDevice($input: DeactivateDeviceInput!) {
         deactivateDevice(input: $input) {
@@ -174,7 +174,7 @@ func (api *DefaultHolocron) DeactivateDevice(installationToken string) (*DeviceM
         }
       }
     `,
-		"variables": map[string]interface{}{
+		"variables": map[string]any{
 			"input": input,
 		},
 	}
@@ -196,7 +196,7 @@ func (api *DefaultHolocron) VpnRegisterPublicKey(installationToken string, key s
 		PublicKey: key,
 	}
 
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       mutation VpnRegisterPublicKey($input: VpnRegisterPublicKeyInput!) {
         vpnRegisterPublicKey(input: $input) {
@@ -206,7 +206,7 @@ func (api *DefaultHolocron) VpnRegisterPublicKey(installationToken string, key s
         }
       }
     `,
-		"variables": map[string]interface{}{
+		"variables": map[string]any{
 			"input": input,
 		},
 	}
@@ -224,7 +224,7 @@ func (api *DefaultHolocron) VpnRegisterPublicKey(installationToken string, key s
 
 func (api *DefaultHolocron) GetVpnNetworkDetails() (*VpnNetworkDetails, error) {
 	log.Debugln("Begin: `GetVpnNetworkDetails` request")
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       query VpnNetworkDetails {
         vpnNetworkDetails {
@@ -254,7 +254,7 @@ func (api *DefaultHolocron) GetVpnNetworkDetails() (*VpnNetworkDetails, error) {
 
 func (api *DefaultHolocron) GetVpnLocations() (*VpnLocations, error) {
 	log.Debugln("Begin: `GetVpnLocations` request")
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       query VpnLocations {
         vpnLocations {
@@ -302,7 +302,7 @@ func (api *DefaultHolocron) GetVpnLocations() (*VpnLocations, error) {
 
 func (api *DefaultHolocron) GetVpnClientDefaults() (*VpnClientDefaults, error) {
 	log.Debugln("Begin: `GetVpnClientDefaults` request")
-	requestBody := map[string]interface{}{
+	requestBody := map[string]any{
 		"query": `
       query VpnClientDefaults {
         vpnClientDefaults {
@@ -333,7 +333,7 @@ func (api *DefaultHolocron) GetVpnClientDefaults() (*VpnClientDefaults, error) {
 	return &response.Data.VpnClientDefaults, nil
 }
 
-func (api *DefaultHolocron) doRequest(installationToken string, body *map[string]interface{}, responseBody any) error {
+func (api *DefaultHolocron) doRequest(installationToken string, body *map[string]any, responseBody any) error {
 	jsonValue, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("failed to parse request body: %w", err)
