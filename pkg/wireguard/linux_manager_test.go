@@ -103,7 +103,7 @@ func TestRemoveNonWireGuardInterface(t *testing.T) {
 
 	const testInterface = "dummytest0"
 	dummy := &netlink.Dummy{
-		LinkAttrs: netlink.LinkAttrs{Name: testInterface},
+		Name: testInterface,
 	}
 	require.NoError(t, netlink.LinkAdd(dummy))
 

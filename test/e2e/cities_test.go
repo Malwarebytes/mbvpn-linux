@@ -12,13 +12,13 @@ func TestCitiesCommandWithSession(t *testing.T) {
 		// Cities command shows city information but not full server details
 		// vpn.Servers(true, false) means cities=true, details=false
 	}
-	
+
 	unexpectedContent := []string{
 		"no active session",
 		"Error:",
 		"panic:",
 	}
-	
+
 	testServerCommandWithSession(t, "cities", expectedContent, unexpectedContent)
 }
 
@@ -29,7 +29,7 @@ func TestCitiesCommandNoSession(t *testing.T) {
 
 	// Execute the cities command without creating a session
 	output, err := execCommand(t, []string{"cities"}, homeDir)
-	
+
 	// Cities command works without session (uses cached data)
 	if err != nil {
 		t.Errorf("Cities command failed unexpectedly: %v", err)
@@ -63,7 +63,7 @@ func TestCitiesCommandSpecificOutput(t *testing.T) {
 
 	// Execute the cities command
 	output, err := execCommand(t, []string{"cities"}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("Cities command failed with error: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestCitiesCommandSpecificOutput(t *testing.T) {
 	// Cities command should show city information without full server details
 	// It calls vpn.Servers(true, false) which means cities=true, details=false
 	// This should show more detail than countries but less than servers
-	
+
 	// The output should not be empty for a properly functioning command
 	if strings.TrimSpace(output) == "" {
 		t.Errorf("Cities command produced empty output")
@@ -93,7 +93,7 @@ func TestCitiesCommandWithTraceFlag(t *testing.T) {
 
 	// Execute the cities command with trace flag
 	output, err := execCommand(t, []string{"cities", "--trace"}, homeDir)
-	
+
 	if err != nil {
 		t.Errorf("Cities command with trace flag failed with error: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestCitiesCommandInvalidFlag(t *testing.T) {
 
 	// Execute the cities command with invalid flag
 	output, err := execCommand(t, []string{"cities", "--invalid-flag"}, homeDir)
-	
+
 	// Should fail with error
 	if err == nil {
 		t.Errorf("Cities command with invalid flag should fail, but succeeded with output: %s", output)
@@ -133,24 +133,24 @@ func TestCitiesCommandFlagOrder(t *testing.T) {
 
 	// Test flag before command
 	output1, err1 := execCommand(t, []string{"--debug", "cities"}, homeDir)
-	
+
 	// Test flag after command
 	output2, err2 := execCommand(t, []string{"cities", "--debug"}, homeDir)
-	
+
 	// Both should work (Cobra supports both flag positions)
 	if err1 != nil {
 		t.Errorf("Flag before cities command failed: %v", err1)
 	}
-	
+
 	if err2 != nil {
 		t.Errorf("Flag after cities command failed: %v", err2)
 	}
-	
+
 	// Both should show debug mode
 	if !strings.Contains(output1, "=== Running in debug mode ===") {
 		t.Errorf("Flag before cities command should enable debug mode, got: %s", output1)
 	}
-	
+
 	if !strings.Contains(output2, "=== Running in debug mode ===") {
 		t.Errorf("Flag after cities command should enable debug mode, got: %s", output2)
 	}
@@ -166,7 +166,7 @@ func TestCitiesCommandArguments(t *testing.T) {
 
 	// Execute the cities command with unexpected arguments
 	output, err := execCommand(t, []string{"cities", "extra-arg"}, homeDir)
-	
+
 	// Cities command doesn't expect arguments, but Cobra might ignore them
 	// The command should still execute successfully
 	if err != nil {

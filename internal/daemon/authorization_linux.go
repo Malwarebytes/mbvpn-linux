@@ -5,6 +5,7 @@ package daemon
 import (
 	"fmt"
 	"os/user"
+	"slices"
 	"strconv"
 
 	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
@@ -30,10 +31,8 @@ func (a Authorizer) Authorize(caller rpc.Caller) error {
 	if err != nil {
 		return fmt.Errorf("lookup caller groups: %w", err)
 	}
-	for _, id := range groups {
-		if id == group.Gid {
-			return nil
-		}
+	if slices.Contains(groups, group.Gid) {
+		return nil
 	}
 	return fmt.Errorf("caller is not a member of %s", a.Group)
 }
