@@ -70,6 +70,37 @@ tasks:
     env:
       MBVPN_TEST_LICENSE_KEY: "{{.MBVPN_TEST_LICENSE_KEY}}"
 
+  go-check:
+    desc: Check gofmt formatting, go vet, go fix (host and Linux, all build tags), and go.mod/go.sum tidiness
+    cmds:
+      - silent: true
+        cmd: |
+          echo "gofmt -l ."
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt-formatted (run 'task go-fix'):"
+            echo "$unformatted"
+            exit 1
+          fi
+      - go vet -tags=integration,e2e ./...
+      - GOOS=linux go vet -tags=integration,e2e ./...
+      - go fix -diff -tags=integration,e2e ./...
+      - GOOS=linux go fix -diff -tags=integration,e2e ./...
+      - go mod tidy -diff
+
+  go-fix:
+    desc: Apply go fix (host and Linux, all build tags) and gofmt formatting
+    cmds:
+      - go fix -tags=integration,e2e ./...
+      - GOOS=linux go fix -tags=integration,e2e ./...
+      - gofmt -l -w .
+
+  hooks:install:
+    desc: Use the repository's .githooks directory for local git hooks
+    cmds:
+      - git config core.hooksPath .githooks
+      - echo "Git hooks installed from .githooks"
+
   install-local:release:
     desc: Build release binaries and install them on this Linux host or container
     aliases: [install-local]

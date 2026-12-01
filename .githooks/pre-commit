@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the Go checks from Taskfile.yml before each commit.
+# Install with: task hooks:install
+# Skip once with: git commit --no-verify
+set -eu
+
+# Only run when the commit touches Go sources or module files.
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -qE '(\.go|(^|/)go\.(mod|sum))$'; then
+  exit 0
+fi
+
+if ! command -v task >/dev/null 2>&1; then
+  echo "pre-commit: 'task' is not installed. Install go-task: https://taskfile.dev" >&2
+  exit 1
+fi
+
+if ! task go-check; then
+  echo "pre-commit: Go checks failed. Run 'task go-fix' to apply formatting and go fix, then stage the changes." >&2
+  exit 1
+fi
