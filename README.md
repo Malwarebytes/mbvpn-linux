@@ -18,32 +18,38 @@ The client is in experimental mode, so it is important to know which parts of th
 
 ### systemd Linux
 
-```bash
-brew install malwarebytes/tap/mbvpn
-```
-
-The `mbvpn` client is unprivileged. Install and authorize the daemon once:
+Requires systemd and WireGuard kernel support (Linux 5.6 or later, or the
+`wireguard` module). Run the installer as root:
 
 ```bash
-sudo groupadd --system mbvpn
-sudo usermod -aG mbvpn "$USER"
-sudo install -D -m 0755 "$(brew --prefix)/bin/mbvpnd" /usr/libexec/mbvpn/mbvpnd
-sudo install -D -m 0644 "$(brew --caskroom)"/mbvpn/*/mbvpnd.service /usr/lib/systemd/system/mbvpnd.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now mbvpnd.service
+curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh
 ```
 
-Start a new login session after changing group membership. Do not grant file
-capabilities to `mbvpn`; the daemon holds the narrowly scoped network privilege.
+The installer downloads the latest release for your architecture, verifies its
+SHA-256 checksum, and then:
 
-The daemon runs as root, so it is copied to a root-owned path instead of being
-executed from the user-writable Homebrew prefix. After `brew upgrade mbvpn`,
-refresh that copy and restart the service:
+- installs `mbvpn` to `/usr/local/bin` and the daemon `mbvpnd` to the root-owned
+  `/usr/libexec/mbvpn/mbvpnd`;
+- installs and starts the `mbvpnd.service` systemd unit;
+- creates the `mbvpn` group and adds the user who ran `sudo` to it.
+
+Log out and back in so the new group membership applies, then continue with
+[Usage](#usage). To read the script before running it, download it first with
+`curl -fsSLO <url>` and run `sudo sh install.sh`.
+
+To upgrade, run the same command again. To install a specific version or to
+uninstall:
 
 ```bash
-sudo install -D -m 0755 "$(brew --prefix)/bin/mbvpnd" /usr/libexec/mbvpn/mbvpnd
-sudo systemctl restart mbvpnd.service
+# Specific version
+curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh -s -- --version 0.2.1
+
+# Uninstall (keeps /var/lib/mbvpn and the mbvpn group; add --purge to remove them)
+curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh -s -- --uninstall
 ```
+
+Do not grant file capabilities to `mbvpn`; the daemon holds the narrowly scoped
+network privilege.
 
 ## Usage
 
