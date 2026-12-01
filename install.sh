@@ -1,11 +1,14 @@
 #!/bin/sh
 # Malwarebytes VPN for Linux installer.
 #
-# Install or upgrade (latest release):
+# Install or upgrade to the latest release:
 #   curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh
 #
-# Pin a version:
-#   curl -fsSL <url> | sudo sh -s -- --version 0.2.1
+# Install a specific release (0.3.0 or later) by using the install.sh attached to it:
+#   curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/download/v0.3.0/install.sh | sudo sh
+#
+# Each release's install.sh installs that release: the version below is filled
+# in when the release is built.
 #
 # Uninstall. First disconnects and logs out the invoking user (failures only warn),
 # then removes the files. Keeps /var/lib/mbvpn and the mbvpn group; add --purge to
@@ -13,11 +16,13 @@
 #   curl -fsSL <url> | sudo sh -s -- --uninstall [--purge]
 #
 # Environment:
-#   MBVPN_VERSION  version to install, without the leading "v" (same as --version)
 #   MBVPN_USER     user to add to the mbvpn group (default: $SUDO_USER)
 #   MBVPN_RELEASES_URL  releases base URL (default: the GitHub releases of this repo; used by tests)
 
 set -eu
+
+# Replaced with the release version by goreleaser (see .goreleaser.yaml).
+VERSION="@VERSION@"
 
 REPO="Malwarebytes/mbvpn-linux"
 RELEASES_URL="${MBVPN_RELEASES_URL:-https://github.com/${REPO}/releases}"
@@ -53,24 +58,6 @@ download() {
     else
         die "curl or wget is required"
     fi
-}
-
-# Print the version of the latest release by following the /releases/latest
-# redirect. This avoids the rate-limited GitHub API.
-latest_version() {
-    if have curl; then
-        url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "${RELEASES_URL}/latest")
-    elif have wget; then
-        url=$(wget -q --max-redirect=5 -S --spider "${RELEASES_URL}/latest" 2>&1 \
-            | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r')
-    else
-        die "curl or wget is required"
-    fi
-    tag=${url##*/}
-    case "${tag}" in
-        v[0-9]*) printf '%s' "${tag#v}" ;;
-        *) die "could not determine the latest release (got '${url}')" ;;
-    esac
 }
 
 detect_arch() {
@@ -191,12 +178,10 @@ disconnect_and_logout() {
 }
 
 install_release() {
-    version="${MBVPN_VERSION:-}"
-    if [ -z "${version}" ]; then
-        log "Looking up the latest release"
-        version=$(latest_version)
-    fi
-    version=${version#v}
+    version="${VERSION}"
+    case "${version}" in
+        @*) die "this install.sh has no release version; download it from a release: https://github.com/${REPO}/releases" ;;
+    esac
 
     arch=$(detect_arch)
     archive="${PROJECT}_${version}_linux_${arch}.tar.gz"
@@ -286,9 +271,10 @@ uninstall() {
 
 usage() {
     cat <<EOF
-Usage: install.sh [--version X.Y.Z] [--uninstall [--purge]] [--help]
+Usage: install.sh [--uninstall [--purge]] [--help]
 
-  --version X.Y.Z   install a specific release instead of the latest
+Without options, installs or upgrades to mbvpn ${VERSION}.
+
   --uninstall       disconnect and log out the invoking user, stop the service and remove the installed files
   --purge           with --uninstall, also remove ${STATE_DIR} and the ${GROUP} group
   --help            show this help
@@ -302,15 +288,6 @@ main() {
 
     while [ $# -gt 0 ]; do
         case "$1" in
-            --version)
-                [ $# -ge 2 ] || die "--version requires a value"
-                MBVPN_VERSION="$2"
-                shift 2
-                ;;
-            --version=*)
-                MBVPN_VERSION="${1#--version=}"
-                shift
-                ;;
             --uninstall) ACTION="uninstall"; shift ;;
             --purge)     PURGE=1; shift ;;
             -h|--help)   usage; exit 0 ;;

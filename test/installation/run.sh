@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests install.sh inside a systemd container, using the archives that
-# `task release-snapshot` puts in dist/. Run it with: task test-installation
+# `task release-snapshot` puts in dist/ and the installer it stamps with the
+# snapshot version in build/install.sh. Run it with: task test-installation
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -50,7 +51,8 @@ docker build -q -t "${IMAGE}" "${ROOT}/test/installation" >/dev/null
 cleanup
 docker run -d --name "${CT}" --privileged --cgroupns=host \
     -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-    -v "${ROOT}/install.sh:/install.sh:ro" \
+    -v "${ROOT}/build/install.sh:/install.sh:ro" \
+    -v "${ROOT}/install.sh:/install-unstamped.sh:ro" \
     -v "${ROOT}/dist:/releases/download/v${VERSION}:ro" \
     "${IMAGE}" >/dev/null
 for _ in $(seq 30); do
@@ -58,8 +60,15 @@ for _ in $(seq 30); do
     sleep 1
 done
 
+step "Install with an installer that has no release version"
+rc=0
+out=$(c sh /install-unstamped.sh 2>&1) || rc=$?
+check "installer exits with an error" test "${rc}" -ne 0
+check "error reports the missing release version" sh -c 'echo "$1" | grep -q "no release version"' _ "${out}"
+check "nothing is installed" not_installed
+
 step "Install ${VERSION}"
-installer --version "${VERSION}"
+installer
 check "files are installed" installed
 check "group mbvpn exists" group_exists
 check "tester is in group mbvpn" user_in_group
@@ -68,7 +77,7 @@ check "service is running" service_active
 check "mbvpn version prints ${VERSION}" version_matches
 
 step "Install again (upgrade)"
-installer --version "${VERSION}"
+installer
 check "service is still running" service_active
 
 step "Install with a wrong checksum"
@@ -78,7 +87,7 @@ c sh -c "mkdir -p /tmp/bad/download/v${VERSION} \
     && sed 's/^[0-9a-f]*/0000000000000000000000000000000000000000000000000000000000000000/' \
         /releases/download/v${VERSION}/checksums.txt > /tmp/bad/download/v${VERSION}/checksums.txt"
 rc=0
-out=$(c env MBVPN_RELEASES_URL=file:///tmp/bad sh /install.sh --version "${VERSION}" 2>&1) || rc=$?
+out=$(c env MBVPN_RELEASES_URL=file:///tmp/bad sh /install.sh 2>&1) || rc=$?
 check "installer exits with an error" test "${rc}" -ne 0
 check "error reports a checksum mismatch" sh -c 'echo "$1" | grep -q "checksum mismatch"' _ "${out}"
 
@@ -90,7 +99,7 @@ check "state dir is kept" state_dir_exists
 check "group is kept" group_exists
 
 step "Install and uninstall with --purge"
-installer --version "${VERSION}"
+installer
 installer --uninstall --purge
 check "files are removed" not_installed
 check "state dir is removed" sh -c "! docker exec ${CT} test -d /var/lib/mbvpn"
