@@ -30,3 +30,6 @@ build/
 # Main binary
 /mbvpn
 /mbvpnd
+
+# goreleaser output
+dist/

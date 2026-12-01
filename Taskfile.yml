@@ -126,6 +126,12 @@ tasks:
     cmds:
       - goreleaser release --snapshot --clean
 
+  test-installation:
+    desc: Test install.sh (install, upgrade, uninstall) in a systemd container
+    cmds:
+      - task: release-snapshot
+      - sh test/installation/run.sh
+
   clean:
     desc: Clean build artifacts
     cmds:

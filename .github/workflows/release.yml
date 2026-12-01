@@ -6,11 +6,24 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # The release only runs when every PR check passes on the tagged commit.
+  unit-tests:
+    uses: ./.github/workflows/unit-tests.yml
+
+  goreleaser-check:
+    uses: ./.github/workflows/goreleaser-check.yml
+
+  installation-test:
+    uses: ./.github/workflows/installation-test.yml
+
   release:
+    needs: [unit-tests, goreleaser-check, installation-test]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7

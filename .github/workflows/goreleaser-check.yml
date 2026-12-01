@@ -3,6 +3,7 @@ name: GoReleaser Check
 on:
   pull_request:
     branches: [trunk]
+  workflow_call:
 
 permissions:
   contents: read

@@ -15,10 +15,12 @@
 # Environment:
 #   MBVPN_VERSION  version to install, without the leading "v" (same as --version)
 #   MBVPN_USER     user to add to the mbvpn group (default: $SUDO_USER)
+#   MBVPN_RELEASES_URL  releases base URL (default: the GitHub releases of this repo; used by tests)
 
 set -eu
 
 REPO="Malwarebytes/mbvpn-linux"
+RELEASES_URL="${MBVPN_RELEASES_URL:-https://github.com/${REPO}/releases}"
 PROJECT="mbvpn-linux"
 GROUP="mbvpn"
 SERVICE="mbvpnd.service"
@@ -57,9 +59,9 @@ download() {
 # redirect. This avoids the rate-limited GitHub API.
 latest_version() {
     if have curl; then
-        url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")
+        url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "${RELEASES_URL}/latest")
     elif have wget; then
-        url=$(wget -q --max-redirect=5 -S --spider "https://github.com/${REPO}/releases/latest" 2>&1 \
+        url=$(wget -q --max-redirect=5 -S --spider "${RELEASES_URL}/latest" 2>&1 \
             | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r')
     else
         die "curl or wget is required"
@@ -198,7 +200,7 @@ install_release() {
 
     arch=$(detect_arch)
     archive="${PROJECT}_${version}_linux_${arch}.tar.gz"
-    base="https://github.com/${REPO}/releases/download/v${version}"
+    base="${RELEASES_URL}/download/v${version}"
 
     TMP_DIR=$(mktemp -d)
 
