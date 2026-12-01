@@ -1,5 +1,11 @@
 version: 2
 
+before:
+  hooks:
+    # Stamp the release version into the installer, so each release's
+    # install.sh installs that release.
+    - sh -c 'mkdir -p build && sed "s/@VERSION@/{{ .Version }}/" install.sh > build/install.sh'
+
 builds:
   - id: mbvpn
     main: ./cmd/mbvpn
@@ -54,9 +60,10 @@ release:
   # Tags with a suffix (v0.3.0-rc.1) are published as pre-releases, which GitHub
   # never serves as "latest".
   prerelease: auto
-  # Published at /releases/latest/download/install.sh for the one-line installer.
+  # Published at /releases/latest/download/install.sh for the one-line installer,
+  # and at /releases/download/vX.Y.Z/install.sh to install a specific release.
   extra_files:
-    - glob: install.sh
+    - glob: build/install.sh
 
 changelog:
   sort: asc

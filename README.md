@@ -25,8 +25,8 @@ Requires systemd and WireGuard kernel support (Linux 5.6 or later, or the
 curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh
 ```
 
-The installer downloads the latest release for your architecture, verifies its
-SHA-256 checksum, and then:
+The installer downloads the release it belongs to (here, the latest one) for
+your architecture, verifies its SHA-256 checksum, and then:
 
 - installs `mbvpn` to `/usr/local/bin` and the daemon `mbvpnd` to the root-owned
   `/usr/libexec/mbvpn/mbvpnd`;
@@ -37,14 +37,18 @@ Log out and back in so the new group membership applies, then continue with
 [Usage](#usage). To read the script before running it, download it first with
 `curl -fsSLO <url>` and run `sudo sh install.sh`.
 
-To upgrade, run the same command again. To install a specific version or to
-uninstall:
+To upgrade, run the same command again. To install a specific version, use the
+`install.sh` attached to that release. This installation method is supported
+starting with version 0.3.0.
 
 ```bash
-# Specific version
-curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh -s -- --version 0.2.1
+curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/download/v0.3.0/install.sh | sudo sh
+```
 
-# Uninstall: disconnects and logs out the invoking user first (failures only warn).
+To uninstall:
+
+```bash
+# Disconnects and logs out the invoking user first (failures only warn).
 # Keeps /var/lib/mbvpn and the mbvpn group; add --purge to remove them.
 # Other users should run `mbvpn logout` themselves beforehand.
 curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh -s -- --uninstall
