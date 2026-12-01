@@ -7,7 +7,9 @@
 # Pin a version:
 #   curl -fsSL <url> | sudo sh -s -- --version 0.2.1
 #
-# Uninstall (keeps /var/lib/mbvpn and the mbvpn group; add --purge to remove them):
+# Uninstall. First disconnects and logs out the invoking user (failures only warn),
+# then removes the files. Keeps /var/lib/mbvpn and the mbvpn group; add --purge to
+# remove them. Other users should run `mbvpn logout` themselves beforehand.
 #   curl -fsSL <url> | sudo sh -s -- --uninstall [--purge]
 #
 # Environment:
@@ -146,6 +148,46 @@ check_wireguard() {
     warn "WireGuard kernel support was not found; install it or use kernel 5.6 or later before connecting"
 }
 
+# run_client_as <user> <args...>: run the installed mbvpn client as <user>.
+# The client acts on the calling user's session, so it must not run as root.
+run_client_as() {
+    _user=$1
+    shift
+    _home=$(getent passwd "${_user}" | cut -d: -f6)
+    [ -n "${_home}" ] || return 1
+    if have timeout; then
+        set -- timeout 30 "${CLIENT_DST}" "$@"
+    else
+        set -- "${CLIENT_DST}" "$@"
+    fi
+    if have runuser; then
+        runuser -u "${_user}" -- env HOME="${_home}" "$@"
+    elif have sudo; then
+        sudo -n -u "${_user}" env HOME="${_home}" "$@"
+    else
+        return 1
+    fi
+}
+
+# Disconnect and log out the invoking user while the daemon is still running.
+# Every failure is reported as a warning and the uninstall carries on.
+disconnect_and_logout() {
+    if [ ! -x "${CLIENT_DST}" ]; then
+        warn "${CLIENT_DST} not found; skipping disconnect and logout"
+        return
+    fi
+    user=$(target_user)
+    if [ -z "${user}" ]; then
+        warn "no non-root user detected; skipping disconnect and logout (run 'mbvpn logout' yourself to free the license seat)"
+        return
+    fi
+    log "Disconnecting and logging out '${user}'"
+    run_client_as "${user}" disconnect \
+        || warn "could not disconnect '${user}'; continuing"
+    run_client_as "${user}" logout \
+        || warn "could not log out '${user}'; its license seat may still be in use"
+}
+
 install_release() {
     version="${MBVPN_VERSION:-}"
     if [ -z "${version}" ]; then
@@ -210,6 +252,8 @@ install_release() {
 }
 
 uninstall() {
+    disconnect_and_logout
+
     log "Stopping ${SERVICE}"
     if have systemctl && [ -d /run/systemd/system ]; then
         systemctl disable --now "${SERVICE}" >/dev/null 2>&1 || true
@@ -243,7 +287,7 @@ usage() {
 Usage: install.sh [--version X.Y.Z] [--uninstall [--purge]] [--help]
 
   --version X.Y.Z   install a specific release instead of the latest
-  --uninstall       stop the service and remove the installed files
+  --uninstall       disconnect and log out the invoking user, stop the service and remove the installed files
   --purge           with --uninstall, also remove ${STATE_DIR} and the ${GROUP} group
   --help            show this help
 EOF

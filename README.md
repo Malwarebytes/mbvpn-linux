@@ -44,7 +44,9 @@ uninstall:
 # Specific version
 curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh -s -- --version 0.2.1
 
-# Uninstall (keeps /var/lib/mbvpn and the mbvpn group; add --purge to remove them)
+# Uninstall: disconnects and logs out the invoking user first (failures only warn).
+# Keeps /var/lib/mbvpn and the mbvpn group; add --purge to remove them.
+# Other users should run `mbvpn logout` themselves beforehand.
 curl -fsSL https://github.com/Malwarebytes/mbvpn-linux/releases/latest/download/install.sh | sudo sh -s -- --uninstall
 ```
 
