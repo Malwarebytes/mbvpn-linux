@@ -50,6 +50,11 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
+release:
+  # Published at /releases/latest/download/install.sh for the one-line installer.
+  extra_files:
+    - glob: install.sh
+
 changelog:
   sort: asc
   filters:
@@ -59,20 +64,3 @@ changelog:
       - "^style:"
       - "^ci:"
       - "^test:"
-
-homebrew_casks:
-  - name: mbvpn
-    repository:
-      owner: malwarebytes
-      name: homebrew-tap
-      token: "{{ .Env.MWB_HOMEBREW_TAP }}"
-    homepage: "https://github.com/malwarebytes/mbvpn-linux"
-    description: "Malwarebytes VPN client for Linux"
-    binaries:
-      - mbvpn
-      - mbvpnd
-    caveats: |
-      mbvpnd runs as root from a root-owned copy. Initial setup is described in
-      the README. After upgrading with "brew upgrade mbvpn", run:
-        sudo install -D -m 0755 "#{HOMEBREW_PREFIX}/bin/mbvpnd" /usr/libexec/mbvpn/mbvpnd
-        sudo systemctl restart mbvpnd.service
