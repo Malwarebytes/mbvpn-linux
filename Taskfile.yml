@@ -68,13 +68,13 @@ tasks:
 
   test-integration:
     desc: Run integration tests
-    deps: [build-release]
+    deps: [install:release]
     cmds:
       - go test -tags=integration -v ./test/integration/...
 
   test-e2e:
     desc: Run end-to-end tests
-    deps: [build-release]
+    deps: [install:release]
     cmds:
       - go test -tags=e2e -v ./test/e2e/...
     env:
@@ -111,22 +111,22 @@ tasks:
       - git config core.hooksPath .githooks
       - echo "Git hooks installed from .githooks"
 
-  install-local:release:
+  install:release:
     desc: Build release binaries and install them on this Linux host or container
-    aliases: [install-local]
+    aliases: [install]
     platforms: [linux]
     cmds:
       - task: build-release
-      - task: install-local:common
+      - task: install:common
 
-  install-local:debug:
+  install:debug:
     desc: Build debug binaries (no optimizations, with symbols) and install them on this Linux host or container
     platforms: [linux]
     cmds:
       - task: build-debug
-      - task: install-local:common
+      - task: install:common
 
-  install-local:common:
+  install:common:
     desc: Install already built mbvpn and mbvpnd (systemd, or a container without it)
     internal: true
     platforms: [linux]
