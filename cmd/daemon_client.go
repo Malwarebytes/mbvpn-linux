@@ -24,7 +24,14 @@ func newDaemonClient() daemonClient {
 }
 
 func (c daemonClient) LoginWithCode(code string) error {
-	return c.call("login", map[string]string{"code": code}, nil)
+	if err := c.call("login", map[string]string{"code": code}, nil); err != nil {
+		return err
+	}
+
+	output.PrintMsg("Welcome to Malwarebytes VPN client!", output.MsgOutput)
+	output.PrintMsg("Activated successfully!", output.MsgSuccess)
+
+	return nil
 }
 
 func (c daemonClient) Logout() error { return c.call("logout", nil, nil) }

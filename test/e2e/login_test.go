@@ -13,7 +13,7 @@ func TestLoginWithInvalidMbCode(t *testing.T) {
 	defer cleanupTestHome(t, homeDir)
 
 	// Execute the login command with an invalid MB code format (too short)
-	output, _ := execCommand(t, []string{"login", "--code", "MB-123", "--debug"}, homeDir)
+	output, _ := execCommand(t, []string{"login", "--code", "MB-123"}, homeDir)
 
 	// Check the output for expected error message
 	if !strings.Contains(output, "Invalid MB-code") {
