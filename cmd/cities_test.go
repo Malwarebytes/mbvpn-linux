@@ -6,18 +6,22 @@ import (
 
 // Mock implementations
 type mockSessionManager struct {
-	active bool
+	active    bool
+	loginCode string
+	loginKey  string
 }
 
 func (m *mockSessionManager) Active() bool {
 	return m.active
 }
 
-func (m *mockSessionManager) LoginWithKey(string) error {
+func (m *mockSessionManager) LoginWithKey(key string) error {
+	m.loginKey = key
 	return nil
 }
 
-func (m *mockSessionManager) LoginWithCode(string) error {
+func (m *mockSessionManager) LoginWithCode(code string) error {
+	m.loginCode = code
 	return nil
 }
 

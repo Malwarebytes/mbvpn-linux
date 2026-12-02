@@ -65,7 +65,7 @@ func init() {
 	rootCmd.AddCommand(NewVersionCommand())
 
 	rootCmd.PersistentFlags().Bool("debug", false, "Run command in debug mode.")
-	rootCmd.PersistentFlags().Bool("trace", false, "Run command in trace mode with full request/response logging.")
+	rootCmd.PersistentFlags().Bool("trace", false, "Run command in trace mode with request/response metadata logging.")
 }
 
 // HandleError processes errors according to their type and debug mode

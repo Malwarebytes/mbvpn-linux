@@ -24,7 +24,15 @@ func newDaemonClient() daemonClient {
 }
 
 func (c daemonClient) LoginWithCode(code string) error {
-	if err := c.call("login", map[string]string{"code": code}, nil); err != nil {
+	return c.login(map[string]string{"code": code})
+}
+
+func (c daemonClient) LoginWithKey(key string) error {
+	return c.login(map[string]string{"key": key})
+}
+
+func (c daemonClient) login(params map[string]string) error {
+	if err := c.call("login", params, nil); err != nil {
 		return err
 	}
 

@@ -44,7 +44,7 @@ func TestRootCommandFlags(t *testing.T) {
 	if traceFlag == nil {
 		t.Error("Expected trace flag to be defined")
 	} else {
-		if traceFlag.Usage != "Run command in trace mode with full request/response logging." {
+		if traceFlag.Usage != "Run command in trace mode with request/response metadata logging." {
 			t.Errorf("Expected trace flag usage to be 'Run command in trace mode with full request/response logging.', got '%s'", traceFlag.Usage)
 		}
 	}
