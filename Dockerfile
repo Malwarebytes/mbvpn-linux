@@ -43,6 +43,8 @@ RUN groupadd --system mbvpn \
     && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev \
     && chmod 0440 /etc/sudoers.d/dev
 
+RUN mkdir -p "/home/dev/go-tmp"
+
 WORKDIR /app
 
 # Tells systemd it runs in a container.
@@ -50,6 +52,7 @@ ENV container=docker
 ENV GOFLAGS="-buildvcs=false"
 ENV USER=dev
 ENV GOCACHE=/home/dev/.cache/go-build
+ENV GOTMPDIR=/home/dev/go-tmp
 
 COPY go.mod go.sum ./
 RUN go mod download
