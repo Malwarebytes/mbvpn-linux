@@ -9,8 +9,15 @@ services:
       - SYS_MODULE
     devices:
       - /dev/net/tun:/dev/net/tun
+    # systemd runs as PID 1 and needs the host cgroup tree and tmpfs /run.
+    cgroup: host
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
     volumes:
       - .:/app
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
     sysctls:
       - net.ipv4.conf.all.src_valid_mark=1
     stdin_open: true

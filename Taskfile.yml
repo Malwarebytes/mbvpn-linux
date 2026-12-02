@@ -1,8 +1,14 @@
 version: "3"
 
+dotenv: [".env"]
+
 vars:
   BINARY_NAME: mbvpn
   DAEMON_BINARY_NAME: mbvpnd
+
+  # Bakes MBVPN_HOLOCRON_URL from .env into the binaries; omitted if unset.
+  LDFLAGS: >-
+    {{if .MBVPN_HOLOCRON_URL}}-ldflags="-X github.com/malwarebytes/mbvpn-linux/pkg/config.HolocronUrl={{.MBVPN_HOLOCRON_URL}}"{{end}}
 
   # Debug flags
   DEBUG_GCFLAGS: -N -l
@@ -11,21 +17,23 @@ vars:
   RELEASE_BUILDFLAGS: -trimpath
 
 tasks:
-  build:
-    desc: Build release version (default)
+  shell:
+    desc: Start a docker shell
     cmds:
-      - task: build-release
+      - docker compose run --rm --build mbvpn bash
 
   build-debug:
     desc: Build debug version with debug symbols
     cmds:
       - >-
         go build {{.GOFLAGS}}
+        {{.LDFLAGS}}
         -o {{.BINARY_NAME}}
         -gcflags="{{.DEBUG_GCFLAGS}}"
         ./cmd/mbvpn
       - >-
         go build {{.GOFLAGS}}
+        {{.LDFLAGS}}
         -o {{.DAEMON_BINARY_NAME}}
         -gcflags="{{.DEBUG_GCFLAGS}}"
         ./cmd/mbvpnd
@@ -35,11 +43,13 @@ tasks:
     cmds:
       - >-
         go build {{.GOFLAGS}}
+        {{.LDFLAGS}}
         {{.RELEASE_BUILDFLAGS}}
         -o {{.BINARY_NAME}}
         ./cmd/mbvpn
       - >-
         go build {{.GOFLAGS}}
+        {{.LDFLAGS}}
         {{.RELEASE_BUILDFLAGS}}
         -o {{.DAEMON_BINARY_NAME}}
         ./cmd/mbvpnd
