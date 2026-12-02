@@ -41,10 +41,6 @@ func TestServersCommandNoSession(t *testing.T) {
 	}
 }
 
-func TestServersCommandWithDebugFlag(t *testing.T) {
-	testServerCommandWithDebugFlag(t, "servers")
-}
-
 func TestServersCommandHelp(t *testing.T) {
 	testServerCommandHelp(t, "servers", "Displays a comprehensive list")
 }

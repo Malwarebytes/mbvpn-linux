@@ -41,10 +41,6 @@ func TestCitiesCommandNoSession(t *testing.T) {
 	}
 }
 
-func TestCitiesCommandWithDebugFlag(t *testing.T) {
-	testServerCommandWithDebugFlag(t, "cities")
-}
-
 func TestCitiesCommandHelp(t *testing.T) {
 	testServerCommandHelp(t, "cities", "Displays a list of cities")
 }
@@ -132,10 +128,10 @@ func TestCitiesCommandFlagOrder(t *testing.T) {
 	createMockSession(t, homeDir)
 
 	// Test flag before command
-	output1, err1 := execCommand(t, []string{"--debug", "cities"}, homeDir)
+	output1, err1 := execCommand(t, []string{"--trace", "cities"}, homeDir)
 
 	// Test flag after command
-	output2, err2 := execCommand(t, []string{"cities", "--debug"}, homeDir)
+	output2, err2 := execCommand(t, []string{"cities", "--trace"}, homeDir)
 
 	// Both should work (Cobra supports both flag positions)
 	if err1 != nil {
@@ -146,13 +142,13 @@ func TestCitiesCommandFlagOrder(t *testing.T) {
 		t.Errorf("Flag after cities command failed: %v", err2)
 	}
 
-	// Both should show debug mode
-	if !strings.Contains(output1, "=== Running in debug mode ===") {
-		t.Errorf("Flag before cities command should enable debug mode, got: %s", output1)
+	// Both should show trace mode
+	if !strings.Contains(output1, "=== Running in trace mode ===") {
+		t.Errorf("Flag before cities command should enable trace mode, got: %s", output1)
 	}
 
-	if !strings.Contains(output2, "=== Running in debug mode ===") {
-		t.Errorf("Flag after cities command should enable debug mode, got: %s", output2)
+	if !strings.Contains(output2, "=== Running in trace mode ===") {
+		t.Errorf("Flag after cities command should enable trace mode, got: %s", output2)
 	}
 }
 

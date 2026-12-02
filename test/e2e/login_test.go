@@ -32,7 +32,7 @@ func TestLoginNoCredentials(t *testing.T) {
 	defer cleanupTestHome(t, homeDir)
 
 	// Execute the login command without providing credentials
-	output, _ := execCommand(t, []string{"login", "--debug"}, homeDir)
+	output, _ := execCommand(t, []string{"login"}, homeDir)
 
 	// Check the output for expected error message about required flags
 	if !strings.Contains(output, "required") && !strings.Contains(output, "flags") {

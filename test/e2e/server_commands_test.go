@@ -67,30 +67,6 @@ func testServerCommandNoSession(t *testing.T, command string) {
 	}
 }
 
-// testServerCommandWithDebugFlag tests a server-related command with debug flag
-func testServerCommandWithDebugFlag(t *testing.T, command string) {
-	t.Helper()
-
-	// Create a temporary home directory
-	homeDir := setupTestHome(t)
-	defer cleanupTestHome(t, homeDir)
-
-	// Create a mock session
-	createMockSession(t, homeDir)
-
-	// Execute the command with debug flag
-	output, err := execCommand(t, []string{command, "--debug"}, homeDir)
-
-	if err != nil {
-		t.Errorf("%s command with debug flag failed with error: %v", command, err)
-	}
-
-	// Should show debug mode indicator
-	if !strings.Contains(output, "=== Running in debug mode ===") {
-		t.Errorf("Expected debug mode indicator in %s output, got: %s", command, output)
-	}
-}
-
 // testServerCommandHelp tests help output for a server-related command
 func testServerCommandHelp(t *testing.T, command string, expectedDescription string) {
 	t.Helper()

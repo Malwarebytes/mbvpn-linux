@@ -72,31 +72,6 @@ func TestRootCommandWithHelp(t *testing.T) {
 	}
 }
 
-func TestRootCommandWithDebugFlag(t *testing.T) {
-	// Create a temporary home directory
-	homeDir := setupTestHome(t)
-	defer cleanupTestHome(t, homeDir)
-
-	// Execute the root command with debug flag
-	output, err := execCommand(t, []string{"--debug"}, homeDir)
-
-	if err != nil {
-		t.Errorf("Root command with debug flag failed with error: %v", err)
-	}
-
-	// Debug mode indicator only appears when a subcommand is executed
-	// Root command with no subcommand shows help, so no debug indicator
-	// Should still show help text since no command was specified
-	if !strings.Contains(output, "Usage:") {
-		t.Errorf("Expected usage information in output, got: %s", output)
-	}
-
-	// Should show the debug flag in help
-	if !strings.Contains(output, "--debug") {
-		t.Errorf("Expected debug flag in help output, got: %s", output)
-	}
-}
-
 func TestRootCommandWithTraceFlag(t *testing.T) {
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
@@ -178,20 +153,20 @@ func TestRootCommandGlobalFlagsWithSubcommand(t *testing.T) {
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
 
-	// Execute a subcommand with global debug flag
-	output, err := execCommand(t, []string{"--debug", "version"}, homeDir)
+	// Execute a subcommand with global trace flag
+	output, err := execCommand(t, []string{"--trace", "version"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Root command with debug flag and version subcommand failed with error: %v", err)
+		t.Errorf("Root command with trace flag and version subcommand failed with error: %v", err)
 	}
 
-	// Should show debug mode indicator
-	if !strings.Contains(output, "=== Running in debug mode ===") {
-		t.Errorf("Expected debug mode indicator in output, got: %s", output)
+	// Should show trace mode indicator
+	if !strings.Contains(output, "=== Running in trace mode ===") {
+		t.Errorf("Expected trace mode indicator in output, got: %s", output)
 	}
 
-	// Validate the version separately from the debug banner.
-	assertVersionOutput(t, strings.TrimPrefix(strings.TrimSpace(output), "=== Running in debug mode ===\n"))
+	// Validate the version separately from the trace banner.
+	assertVersionOutput(t, strings.TrimPrefix(strings.TrimSpace(output), "=== Running in trace mode ===\n"))
 }
 
 func TestRootCommandFlagOrder(t *testing.T) {
@@ -200,10 +175,10 @@ func TestRootCommandFlagOrder(t *testing.T) {
 	defer cleanupTestHome(t, homeDir)
 
 	// Test flag before subcommand
-	output1, err1 := execCommand(t, []string{"--debug", "version"}, homeDir)
+	output1, err1 := execCommand(t, []string{"--trace", "version"}, homeDir)
 
 	// Test flag after subcommand
-	output2, err2 := execCommand(t, []string{"version", "--debug"}, homeDir)
+	output2, err2 := execCommand(t, []string{"version", "--trace"}, homeDir)
 
 	// Both should work (Cobra supports both flag positions)
 	if err1 != nil {
@@ -214,13 +189,13 @@ func TestRootCommandFlagOrder(t *testing.T) {
 		t.Errorf("Flag after subcommand failed: %v", err2)
 	}
 
-	// Both should show debug mode
-	if !strings.Contains(output1, "=== Running in debug mode ===") {
-		t.Errorf("Flag before subcommand should enable debug mode, got: %s", output1)
+	// Both should show trace mode
+	if !strings.Contains(output1, "=== Running in trace mode ===") {
+		t.Errorf("Flag before subcommand should enable trace mode, got: %s", output1)
 	}
 
-	if !strings.Contains(output2, "=== Running in debug mode ===") {
-		t.Errorf("Flag after subcommand should enable debug mode, got: %s", output2)
+	if !strings.Contains(output2, "=== Running in trace mode ===") {
+		t.Errorf("Flag after subcommand should enable trace mode, got: %s", output2)
 	}
 }
 

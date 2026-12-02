@@ -59,7 +59,7 @@ func TestStatusCommandNotConnected(t *testing.T) {
 	}
 }
 
-func TestStatusCommandWithDebugFlag(t *testing.T) {
+func TestStatusCommandProducesOutput(t *testing.T) {
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
@@ -67,21 +67,20 @@ func TestStatusCommandWithDebugFlag(t *testing.T) {
 	// Create a mock session
 	createMockSession(t, homeDir)
 
-	// Execute the status command with debug flag
-	output, err := execCommand(t, []string{"status", "--debug"}, homeDir)
+	// Execute the status command
+	output, err := execCommand(t, []string{"status"}, homeDir)
 
 	// Status command may fail due to sudo requirements
 	if err != nil {
 		// If it fails, it should be due to sudo requirements
 		if !strings.Contains(output, "sudo") {
-			t.Errorf("Status command with debug flag failed for unexpected reason: %v", err)
+			t.Errorf("Status command failed for unexpected reason: %v", err)
 		}
 	}
 
-	// Debug output should contain additional information
-	// At minimum, it should show some output (even if it's an error)
+	// The command should show some output (even if it's an error).
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Status command with debug flag produced no output")
+		t.Errorf("Status command produced no output")
 	}
 }
 
