@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httputil"
 	"time"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
@@ -26,6 +25,7 @@ var client = &http.Client{Timeout: time.Second * 10}
 type Holocron interface {
 	RegisterDevice() (string, error)
 	ActivateDevice(installationToken string, code string) (*DeviceModule, error)
+	ActivateDeviceWithKey(installationToken string, key string) (*DeviceModule, error)
 	CheckDevice(installationToken string) (*DeviceModule, error)
 	DeactivateDevice(installationToken string) (*DeviceModule, error)
 	VpnRegisterPublicKey(installationToken string, key string) (*VpnIpAddresses, error)
@@ -82,13 +82,25 @@ func (api *DefaultHolocron) RegisterDevice() (string, error) {
 }
 
 func (api *DefaultHolocron) ActivateDevice(installationToken string, code string) (*DeviceModule, error) {
-	log.Debugln("Begin: `ActivateDevice` request")
-	input := ActivateDeviceInput{
+	return api.activateDevice(installationToken, ActivateDeviceInput{
 		Modules:          []ProductModule{ProductModulePrivacy},
 		ActivationMode:   ActivationModePassive,
 		ActivationMethod: ActivationMethodOneTimeToken,
 		OneTimeToken:     code,
-	}
+	})
+}
+
+func (api *DefaultHolocron) ActivateDeviceWithKey(installationToken string, key string) (*DeviceModule, error) {
+	return api.activateDevice(installationToken, ActivateDeviceInput{
+		Modules:          []ProductModule{ProductModulePrivacy},
+		ActivationMode:   ActivationModePassive,
+		ActivationMethod: ActivationMethodLicenseKey,
+		LicenseKey:       key,
+	})
+}
+
+func (api *DefaultHolocron) activateDevice(installationToken string, input ActivateDeviceInput) (*DeviceModule, error) {
+	log.Debugln("Begin: `ActivateDevice` request")
 
 	requestBody := map[string]any{
 		"query": `
@@ -354,12 +366,8 @@ func (api *DefaultHolocron) doRequest(installationToken string, body *map[string
 	request.Header.Set("X-Device-Bearer", fmt.Sprintf("%s|%s", installationToken, machineId))
 	request.Header.Set("User-Agent", config.GetUserAgent(productVersion))
 
-	reqDump, err := httputil.DumpRequest(request, true)
-	if err != nil {
-		log.Errorln(fmt.Errorf("failed to generate request dump: %w", err))
-	} else {
-		log.Traceln("Request dump:", string(reqDump))
-	}
+	// Do not log headers or bodies: they can contain credentials and bearer tokens.
+	log.Tracef("Holocron request: %s", request.Method)
 
 	response, err := client.Do(request)
 	if err != nil {
@@ -367,12 +375,7 @@ func (api *DefaultHolocron) doRequest(installationToken string, body *map[string
 	}
 	defer response.Body.Close()
 
-	respDump, err := httputil.DumpResponse(response, true)
-	if err != nil {
-		log.Errorln(fmt.Errorf("failed to generate response dump: %w", err))
-	} else {
-		log.Traceln("Response dump:", string(respDump))
-	}
+	log.Tracef("Holocron response: %s", response.Status)
 
 	data, err := io.ReadAll(response.Body)
 	if err != nil {

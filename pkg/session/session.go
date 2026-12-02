@@ -14,6 +14,7 @@ import (
 
 type SessionManager interface {
 	LoginWithCode(code string) error
+	LoginWithKey(key string) error
 	Logout() error
 	Active() bool
 }
@@ -38,10 +39,22 @@ func (sm *DefaultSessionManager) LoginWithCode(code string) error {
 		return errors.NewUserError("Invalid MB-code. MB-code should look like MB-XXXXXX or XXXXXX.", errors.ErrInvalidInput)
 	}
 
-	return sm.login(formattedCode)
+	return sm.login(func(token string) (*remote.DeviceModule, error) {
+		return sm.holocron.ActivateDevice(token, formattedCode)
+	})
 }
 
-func (sm *DefaultSessionManager) login(code string) error {
+func (sm *DefaultSessionManager) LoginWithKey(key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return errors.NewUserError("License key is required.", errors.ErrInvalidInput)
+	}
+	return sm.login(func(token string) (*remote.DeviceModule, error) {
+		return sm.holocron.ActivateDeviceWithKey(token, key)
+	})
+}
+
+func (sm *DefaultSessionManager) login(activate func(string) (*remote.DeviceModule, error)) error {
 	// Check current session
 	if sm.Active() {
 		return errors.NewUserError("There is an active session on your device. Try logout command first if you want to re-login.", nil)
@@ -63,7 +76,7 @@ func (sm *DefaultSessionManager) login(code string) error {
 	}
 
 	// Activate device
-	m, err := sm.holocron.ActivateDevice(installationToken, code)
+	m, err := activate(installationToken)
 	if err != nil {
 		sm.cfgProvider.DeleteConfig()
 		log.Errorf("Error activating the device: %v", err)

@@ -12,14 +12,22 @@ func NewLoginCommand(sm session.SessionManager) *cobra.Command {
 		Long: `Uses provided credentials to perform activation for this device.
    The command claims available seat of your Malwarebytes license.`,
 		Run: func(cmd *cobra.Command, args []string) {
-			code, _ := cmd.Flags().GetString("code")
-			err := sm.LoginWithCode(code)
+			var err error
+			if cmd.Flags().Changed("key") {
+				key, _ := cmd.Flags().GetString("key")
+				err = sm.LoginWithKey(key)
+			} else {
+				code, _ := cmd.Flags().GetString("code")
+				err = sm.LoginWithCode(code)
+			}
 			HandleError(err)
 		},
 	}
 
 	cmd.Flags().StringP("code", "c", "", "MB-code.")
-	cmd.MarkFlagRequired("code")
+	cmd.Flags().String("key", "", "License key (may be visible in shell history and process listings).")
+	cmd.MarkFlagsOneRequired("code", "key")
+	cmd.MarkFlagsMutuallyExclusive("code", "key")
 
 	return cmd
 }

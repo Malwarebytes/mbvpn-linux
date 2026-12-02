@@ -18,6 +18,7 @@ type ActivationMethod string
 
 const (
 	ActivationMethodOneTimeToken ActivationMethod = "oneTimeToken"
+	ActivationMethodLicenseKey   ActivationMethod = "licenseKey"
 )
 
 type ActivationMode string
@@ -50,7 +51,8 @@ type ActivateDeviceInput struct {
 	Modules          []ProductModule  `json:"modules"`
 	ActivationMethod ActivationMethod `json:"activationMethod"`
 	ActivationMode   ActivationMode   `json:"activationMode"`
-	OneTimeToken     string           `json:"oneTimeToken"`
+	OneTimeToken     string           `json:"oneTimeToken,omitempty"`
+	LicenseKey       string           `json:"licenseKey,omitempty"`
 }
 
 type HolocronResponse[D any] struct {
