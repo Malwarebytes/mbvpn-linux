@@ -1,10 +1,16 @@
 package session
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
+	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
 )
 
 func TestValidateMBCodeFormat(t *testing.T) {
@@ -36,6 +42,84 @@ func TestValidateMBCodeFormat(t *testing.T) {
 				t.Errorf("Expected error message to contain '%s', got: %s", tt.errorMsg, userErr)
 			}
 		})
+	}
+}
+
+func TestLoginWithKey(t *testing.T) {
+	for _, tt := range []struct {
+		name, response string
+		wantError      bool
+	}{
+		{"licensed", `{"data":{"activateDevice":{"deviceModules":{"privacy":{"status":"licensed"}}}}}`, false},
+		{"trial", `{"data":{"activateDevice":{"deviceModules":{"privacy":{"status":"trial"}}}}}`, false},
+		{"expired", `{"data":{"activateDevice":{"deviceModules":{"privacy":{"status":"licenseExpired"}}}}}`, true},
+		{"backend error", `{"errors":[{"message":"invalid license"}]}`, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var input map[string]any
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Query     string `json:"query"`
+					Variables struct {
+						Input map[string]any `json:"input"`
+					} `json:"variables"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				if strings.Contains(body.Query, "RegisterDevice") {
+					w.Write([]byte(`{"data":{"registerDevice":{"device":{"installationToken":"test-token"}}}}`))
+					return
+				}
+				input = body.Variables.Input
+				w.Write([]byte(tt.response))
+			}))
+			defer server.Close()
+			t.Setenv("MBVPN_HOLOCRON_URL", server.URL)
+			dir := config.NewDirectoryProvider(t.TempDir())
+			cfg := config.NewYamlConfigProvider(dir)
+			manager := NewDefaultSessionManager(cfg, remote.NewDefaultHolocron(config.NewConfigFileMachineIdProvider(dir)))
+			err := manager.LoginWithKey("  test-key  ")
+			if (err != nil) != tt.wantError {
+				t.Fatalf("LoginWithKey error = %v, wantError %v", err, tt.wantError)
+			}
+			if input["licenseKey"] != "test-key" || input["activationMethod"] != "licenseKey" {
+				t.Fatalf("incorrect activation input: %v", input)
+			}
+			path, _ := dir.GetConfigFile()
+			_, statErr := os.Stat(path)
+			if tt.wantError && !os.IsNotExist(statErr) {
+				t.Fatalf("failed activation left config behind: %v", statErr)
+			}
+			if !tt.wantError && !manager.Active() {
+				t.Fatal("successful activation is not active")
+			}
+		})
+	}
+}
+
+func TestLoginWithEmptyKey(t *testing.T) {
+	manager := &DefaultSessionManager{}
+	for _, key := range []string{"", " \t "} {
+		if err := manager.LoginWithKey(key); !errors.IsInvalidInput(err) {
+			t.Fatalf("expected invalid input for blank key, got %v", err)
+		}
+	}
+}
+
+func TestLoginWithKeyRejectsActiveSession(t *testing.T) {
+	dir := config.NewDirectoryProvider(t.TempDir())
+	cfg := config.NewYamlConfigProvider(dir)
+	if err := cfg.StoreInstallationToken("existing-token"); err != nil {
+		t.Fatal(err)
+	}
+	manager := NewDefaultSessionManager(cfg, nil)
+	if err := manager.LoginWithKey("test-key"); err == nil {
+		t.Fatal("expected an active session error")
+	}
+	token, err := cfg.GetInstallationToken()
+	if err != nil || token != "existing-token" {
+		t.Fatal("existing session was changed")
 	}
 }
 

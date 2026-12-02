@@ -31,12 +31,16 @@ func (s *Service) Handle(ctx context.Context, caller rpc.Caller, request rpc.Req
 		return map[string]any{"protocol_version": rpc.Version}, nil
 	case "login":
 		var params struct {
-			Code string `json:"code"`
+			Code *string `json:"code"`
+			Key  *string `json:"key"`
 		}
 		if err := DecodeParams(request, &params); err != nil {
 			return nil, err
 		}
-		return s.login(caller.UID, params.Code)
+		if (params.Code == nil) == (params.Key == nil) {
+			return nil, &rpc.Error{Code: "invalid_request", Message: "exactly one of code or key is required"}
+		}
+		return s.login(caller.UID, params.Code, params.Key)
 	case "logout":
 		return s.logout(caller.UID)
 	case "connect":
@@ -86,9 +90,15 @@ func (s *Service) newVpn(uid uint32) (session.SessionManager, vpn.Vpn, error) {
 	return session.NewDefaultSessionManager(configuration, holocron), vpnService, nil
 }
 
-func (s *Service) login(uid uint32, code string) (any, *rpc.Error) {
+func (s *Service) login(uid uint32, code, key *string) (any, *rpc.Error) {
 	sessionService := s.newSession(uid)
-	if err := sessionService.LoginWithCode(code); err != nil {
+	var err error
+	if key != nil {
+		err = sessionService.LoginWithKey(*key)
+	} else {
+		err = sessionService.LoginWithCode(*code)
+	}
+	if err != nil {
 		return nil, userError(err)
 	}
 	return map[string]any{"state": "active"}, nil

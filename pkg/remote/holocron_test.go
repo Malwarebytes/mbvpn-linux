@@ -1,6 +1,8 @@
 package remote
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,11 +11,61 @@ import (
 	"testing"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
+	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 )
 
 type MockMachineIdProvider struct {
 	shouldFail bool
+}
+
+func TestActivationCredentialsAndTraceRedaction(t *testing.T) {
+	tests := []struct {
+		name, method, field, secret, omitted string
+	}{
+		{"code", "oneTimeToken", "oneTimeToken", "secret-code", "licenseKey"},
+		{"key", "licenseKey", "licenseKey", "secret-license-key", "oneTimeToken"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var input map[string]any
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Variables struct {
+						Input map[string]any `json:"input"`
+					} `json:"variables"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				input = body.Variables.Input
+				w.Write([]byte(`{"data":{"activateDevice":{"deviceModules":{"privacy":{"status":"licensed"}}}},"sensitive":"response-secret"}`))
+			}))
+			defer server.Close()
+			var logs bytes.Buffer
+			logger := log.StandardLogger()
+			oldOutput, oldLevel := logger.Out, logger.Level
+			logger.SetOutput(&logs)
+			logger.SetLevel(log.TraceLevel)
+			defer func() { logger.SetOutput(oldOutput); logger.SetLevel(oldLevel) }()
+			api := NewMockHolocron(server.URL, &MockMachineIdProvider{})
+			var err error
+			if tt.name == "key" {
+				_, err = api.ActivateDeviceWithKey("secret-token", tt.secret)
+			} else {
+				_, err = api.ActivateDevice("secret-token", tt.secret)
+			}
+			assert.NoError(t, err)
+			assert.Equal(t, tt.method, input["activationMethod"])
+			assert.Equal(t, "passive", input["activationMode"])
+			assert.Equal(t, []any{"privacy"}, input["modules"])
+			assert.Equal(t, tt.secret, input[tt.field])
+			assert.NotContains(t, input, tt.omitted)
+			for _, secret := range []string{tt.secret, "secret-token", "mock-machine-id", "response-secret"} {
+				assert.NotContains(t, logs.String(), secret)
+			}
+		})
+	}
 }
 
 func (m *MockMachineIdProvider) Get() (string, error) {

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"io"
 	"testing"
 )
 
@@ -60,5 +61,34 @@ func TestLoginCommandLogic(t *testing.T) {
 	err := sm.LoginWithCode("test-mb-code")
 	if err != nil {
 		t.Errorf("Expected no error from sm.LoginWithCode, got %v", err)
+	}
+}
+
+func TestLoginCredentialFlags(t *testing.T) {
+	tests := []struct {
+		name, code, key string
+		args            []string
+		wantError       bool
+	}{
+		{name: "code", args: []string{"--code", "MB-ABC123"}, code: "MB-ABC123"},
+		{name: "key", args: []string{"--key", "test-license-key"}, key: "test-license-key"},
+		{name: "missing", wantError: true},
+		{name: "both", args: []string{"--code", "ABC123", "--key", "test-license-key"}, wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sm := &mockSessionManager{}
+			cmd := NewLoginCommand(sm)
+			cmd.SetOut(io.Discard)
+			cmd.SetErr(io.Discard)
+			cmd.SetArgs(tt.args)
+			err := cmd.Execute()
+			if (err != nil) != tt.wantError {
+				t.Fatalf("Execute error = %v, wantError %v", err, tt.wantError)
+			}
+			if sm.loginCode != tt.code || sm.loginKey != tt.key {
+				t.Fatalf("unexpected routing: code %q, key %q", sm.loginCode, sm.loginKey)
+			}
+		})
 	}
 }
