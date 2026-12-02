@@ -28,14 +28,14 @@ func testServerCommandWithSession(t *testing.T, command string, expectedContent 
 	// Check for expected content
 	for _, expected := range expectedContent {
 		if !strings.Contains(output, expected) {
-			t.Errorf("Expected '%s' in %s output, got: %s", expected, command, output)
+			t.Errorf("expected '%s' in %s output, got: %s", expected, command, output)
 		}
 	}
 
 	// Check for unexpected content
 	for _, unexpected := range unexpectedContent {
 		if strings.Contains(output, unexpected) {
-			t.Errorf("Unexpected '%s' in %s output, got: %s", unexpected, command, output)
+			t.Errorf("unexpected '%s' in %s output, got: %s", unexpected, command, output)
 		}
 	}
 }
@@ -58,12 +58,12 @@ func testServerCommandNoSession(t *testing.T, command string) {
 
 	// Should show unauthorized error message
 	if !strings.Contains(output, "no active session") {
-		t.Errorf("Expected 'no active session' error in %s output, got: %s", command, output)
+		t.Errorf("expected 'no active session' error in %s output, got: %s", command, output)
 	}
 
 	// Should suggest login command
 	if !strings.Contains(output, "login") {
-		t.Errorf("Expected login suggestion in %s output, got: %s", command, output)
+		t.Errorf("expected login suggestion in %s output, got: %s", command, output)
 	}
 }
 
@@ -84,17 +84,17 @@ func testServerCommandHelp(t *testing.T, command string, expectedDescription str
 
 	// Should show usage information
 	if !strings.Contains(output, "Usage:") {
-		t.Errorf("Expected usage information in %s help output, got: %s", command, output)
+		t.Errorf("expected usage information in %s help output, got: %s", command, output)
 	}
 
 	// Should show command description (check if part of description is present)
 	if !strings.Contains(output, expectedDescription) {
-		t.Errorf("Expected description containing '%s' in %s help output, got: %s", expectedDescription, command, output)
+		t.Errorf("expected description containing '%s' in %s help output, got: %s", expectedDescription, command, output)
 	}
 
 	// Should mention session requirement
 	if !strings.Contains(output, "active session") {
-		t.Errorf("Expected session requirement mention in %s help output, got: %s", command, output)
+		t.Errorf("expected session requirement mention in %s help output, got: %s", command, output)
 	}
 }
 

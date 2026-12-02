@@ -22,24 +22,24 @@ func TestServerCommandsIntegration(t *testing.T) {
 
 	// All commands should execute without fatal errors when session is active
 	if serversErr != nil {
-		t.Errorf("Servers command failed: %v", serversErr)
+		t.Errorf("servers command failed: %v", serversErr)
 	}
 	if countriesErr != nil {
-		t.Errorf("Countries command failed: %v", countriesErr)
+		t.Errorf("countries command failed: %v", countriesErr)
 	}
 	if citiesErr != nil {
-		t.Errorf("Cities command failed: %v", citiesErr)
+		t.Errorf("cities command failed: %v", citiesErr)
 	}
 
 	// All outputs should be non-empty
 	if strings.TrimSpace(serversOutput) == "" {
-		t.Error("Servers command produced empty output")
+		t.Error("servers command produced empty output")
 	}
 	if strings.TrimSpace(countriesOutput) == "" {
-		t.Error("Countries command produced empty output")
+		t.Error("countries command produced empty output")
 	}
 	if strings.TrimSpace(citiesOutput) == "" {
-		t.Error("Cities command produced empty output")
+		t.Error("cities command produced empty output")
 	}
 
 	// None should show session errors
@@ -68,13 +68,13 @@ func TestServerCommandsConsistentBehaviorWithoutSession(t *testing.T) {
 
 	// All commands should work without session (using cached data)
 	if serversErr != nil {
-		t.Errorf("Servers command failed: %v", serversErr)
+		t.Errorf("servers command failed: %v", serversErr)
 	}
 	if countriesErr != nil {
-		t.Errorf("Countries command failed: %v", countriesErr)
+		t.Errorf("countries command failed: %v", countriesErr)
 	}
 	if citiesErr != nil {
-		t.Errorf("Cities command failed: %v", citiesErr)
+		t.Errorf("cities command failed: %v", citiesErr)
 	}
 
 	// All should show server data even without session
@@ -106,13 +106,13 @@ func TestServerCommandsWithTraceConsistency(t *testing.T) {
 
 	// All commands should handle trace flag consistently
 	if serversErr != nil {
-		t.Errorf("Servers command with trace failed: %v", serversErr)
+		t.Errorf("servers command with trace failed: %v", serversErr)
 	}
 	if countriesErr != nil {
-		t.Errorf("Countries command with trace failed: %v", countriesErr)
+		t.Errorf("countries command with trace failed: %v", countriesErr)
 	}
 	if citiesErr != nil {
-		t.Errorf("Cities command with trace failed: %v", citiesErr)
+		t.Errorf("cities command with trace failed: %v", citiesErr)
 	}
 
 	// All should show trace mode indicator
@@ -141,13 +141,13 @@ func TestServerCommandsHelpConsistency(t *testing.T) {
 
 	// Help should work for all commands
 	if serversErr != nil {
-		t.Errorf("Servers help failed: %v", serversErr)
+		t.Errorf("servers help failed: %v", serversErr)
 	}
 	if countriesErr != nil {
-		t.Errorf("Countries help failed: %v", countriesErr)
+		t.Errorf("countries help failed: %v", countriesErr)
 	}
 	if citiesErr != nil {
-		t.Errorf("Cities help failed: %v", citiesErr)
+		t.Errorf("cities help failed: %v", citiesErr)
 	}
 
 	// All help outputs should have consistent structure
@@ -182,13 +182,13 @@ func TestServerCommandsInvalidFlagConsistency(t *testing.T) {
 
 	// All commands should fail with invalid flag
 	if serversErr == nil {
-		t.Error("Servers command should fail with invalid flag")
+		t.Error("servers command should fail with invalid flag")
 	}
 	if countriesErr == nil {
-		t.Error("Countries command should fail with invalid flag")
+		t.Error("countries command should fail with invalid flag")
 	}
 	if citiesErr == nil {
-		t.Error("Cities command should fail with invalid flag")
+		t.Error("cities command should fail with invalid flag")
 	}
 
 	// All should show consistent error messages

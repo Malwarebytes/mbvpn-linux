@@ -32,12 +32,12 @@ func TestCountriesCommandNoSession(t *testing.T) {
 
 	// Countries command works without session (uses cached data)
 	if err != nil {
-		t.Errorf("Countries command failed unexpectedly: %v", err)
+		t.Errorf("countries command failed unexpectedly: %v", err)
 	}
 
 	// Should show country information even without session
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Countries command should show country data even without session")
+		t.Errorf("countries command should show country data even without session")
 	}
 }
 
@@ -61,7 +61,7 @@ func TestCountriesCommandSpecificOutput(t *testing.T) {
 	output, err := execCommand(t, []string{"countries"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Countries command failed with error: %v", err)
+		t.Errorf("countries command failed with error: %v", err)
 	}
 
 	// Countries command should show country-level information only
@@ -70,12 +70,12 @@ func TestCountriesCommandSpecificOutput(t *testing.T) {
 
 	// The output should not be empty for a properly functioning command
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Countries command produced empty output")
+		t.Errorf("countries command produced empty output")
 	}
 
 	// Should not contain error messages if session is active
 	if strings.Contains(output, "no active session") {
-		t.Errorf("Countries command with active session should not show session error")
+		t.Errorf("countries command with active session should not show session error")
 	}
 }
 
@@ -91,12 +91,12 @@ func TestCountriesCommandWithTraceFlag(t *testing.T) {
 	output, err := execCommand(t, []string{"countries", "--trace"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Countries command with trace flag failed with error: %v", err)
+		t.Errorf("countries command with trace flag failed with error: %v", err)
 	}
 
 	// Should show trace mode indicator
 	if !strings.Contains(output, "=== Running in trace mode ===") {
-		t.Errorf("Expected trace mode indicator in countries output, got: %s", output)
+		t.Errorf("expected trace mode indicator in countries output, got: %s", output)
 	}
 }
 
@@ -110,12 +110,12 @@ func TestCountriesCommandInvalidFlag(t *testing.T) {
 
 	// Should fail with error
 	if err == nil {
-		t.Errorf("Countries command with invalid flag should fail, but succeeded with output: %s", output)
+		t.Errorf("countries command with invalid flag should fail, but succeeded with output: %s", output)
 	}
 
 	// Should show error message about unknown flag
 	if !strings.Contains(output, "unknown flag") && !strings.Contains(output, "Error: unknown flag") {
-		t.Errorf("Expected error message about unknown flag, got: %s", output)
+		t.Errorf("expected error message about unknown flag, got: %s", output)
 	}
 }
 
@@ -135,19 +135,19 @@ func TestCountriesCommandFlagOrder(t *testing.T) {
 
 	// Both should work (Cobra supports both flag positions)
 	if err1 != nil {
-		t.Errorf("Flag before countries command failed: %v", err1)
+		t.Errorf("flag before countries command failed: %v", err1)
 	}
 
 	if err2 != nil {
-		t.Errorf("Flag after countries command failed: %v", err2)
+		t.Errorf("flag after countries command failed: %v", err2)
 	}
 
 	// Both should show trace mode
 	if !strings.Contains(output1, "=== Running in trace mode ===") {
-		t.Errorf("Flag before countries command should enable trace mode, got: %s", output1)
+		t.Errorf("flag before countries command should enable trace mode, got: %s", output1)
 	}
 
 	if !strings.Contains(output2, "=== Running in trace mode ===") {
-		t.Errorf("Flag after countries command should enable trace mode, got: %s", output2)
+		t.Errorf("flag after countries command should enable trace mode, got: %s", output2)
 	}
 }

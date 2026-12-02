@@ -28,12 +28,12 @@ func TestLogoutWithActiveSession(t *testing.T) {
 
 	// Check the output for expected success message
 	if !strings.Contains(output, "Logged out successfully") {
-		t.Errorf("Expected success message in output, got: %s", output)
+		t.Errorf("expected success message in output, got: %s", output)
 	}
 
 	// Check that the config file was deleted
 	if !checkConfigDeleted(t, homeDir) {
-		t.Error("Config file was not deleted during logout")
+		t.Error("config file was not deleted during logout")
 	}
 }
 
@@ -50,6 +50,6 @@ func TestLogoutWithoutActiveSession(t *testing.T) {
 	// In the current implementation, logout succeeds even without an active session
 	// and prints "Logged out successfully!", so we should check for that message
 	if !strings.Contains(output, "Logged out successfully") {
-		t.Errorf("Expected 'Logged out successfully' message in output, got: %s", output)
+		t.Errorf("expected 'Logged out successfully' message in output, got: %s", output)
 	}
 }

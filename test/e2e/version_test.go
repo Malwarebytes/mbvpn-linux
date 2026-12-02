@@ -17,7 +17,7 @@ func TestVersionCommand(t *testing.T) {
 
 	// Version command should always succeed
 	if err != nil {
-		t.Errorf("Version command failed with error: %v", err)
+		t.Errorf("version command failed with error: %v", err)
 	}
 
 	assertVersionOutput(t, output)
@@ -32,14 +32,14 @@ func TestVersionCommandFormat(t *testing.T) {
 	output, err := execCommand(t, []string{"version"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Version command failed with error: %v", err)
+		t.Errorf("version command failed with error: %v", err)
 	}
 
 	output = strings.TrimSpace(output)
 
 	// Should be single line output
 	if strings.Contains(output, "\n") {
-		t.Errorf("Expected single line output, got multiple lines: %s", output)
+		t.Errorf("expected single line output, got multiple lines: %s", output)
 	}
 
 	assertVersionOutput(t, output)
@@ -54,7 +54,7 @@ func TestVersionCommandWithTraceFlag(t *testing.T) {
 	output, err := execCommand(t, []string{"version", "--trace"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Version command with trace flag failed with error: %v", err)
+		t.Errorf("version command with trace flag failed with error: %v", err)
 	}
 
 	output = strings.TrimSpace(output)
@@ -64,7 +64,7 @@ func TestVersionCommandWithTraceFlag(t *testing.T) {
 
 	// Should show trace mode indicator when --trace is used
 	if !strings.Contains(output, "=== Running in trace mode ===") {
-		t.Errorf("Expected trace mode indicator in output, got: %s", output)
+		t.Errorf("expected trace mode indicator in output, got: %s", output)
 	}
 }
 
@@ -77,15 +77,15 @@ func TestVersionCommandWithHelp(t *testing.T) {
 	output, err := execCommand(t, []string{"version", "--help"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Version command with help flag failed with error: %v", err)
+		t.Errorf("version command with help flag failed with error: %v", err)
 	}
 
 	// Should show help text
 	if !strings.Contains(output, "Display the application version") {
-		t.Errorf("Expected help text in output, got: %s", output)
+		t.Errorf("expected help text in output, got: %s", output)
 	}
 
 	if !strings.Contains(output, "Usage:") {
-		t.Errorf("Expected usage information in output, got: %s", output)
+		t.Errorf("expected usage information in output, got: %s", output)
 	}
 }

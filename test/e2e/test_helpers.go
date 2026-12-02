@@ -28,7 +28,7 @@ func validVersion(version string) bool {
 func assertVersionOutput(t *testing.T, output string) {
 	t.Helper()
 	if !validVersion(strings.TrimSpace(output)) {
-		t.Errorf("Expected vdev or a semantic version, got: %s", output)
+		t.Errorf("expected vdev or a semantic version, got: %s", output)
 	}
 }
 
@@ -43,21 +43,21 @@ func setupTestHome(t *testing.T) string {
 	// Create a temporary directory to serve as HOME
 	homeDir, err := os.MkdirTemp("", "mbvpn-test-home-*")
 	if err != nil {
-		t.Fatalf("Failed to create test home directory: %v", err)
+		t.Fatalf("failed to create test home directory: %v", err)
 	}
 
 	// Create the necessary subdirectories
 	configDir := testConfigDir(homeDir)
 	err = os.MkdirAll(configDir, 0755)
 	if err != nil {
-		t.Fatalf("Failed to create config directory: %v", err)
+		t.Fatalf("failed to create config directory: %v", err)
 	}
 
 	// Create a machine-id file with a random UUID
 	machineIdPath := filepath.Join(configDir, "machine-id")
 	err = os.WriteFile(machineIdPath, []byte(uuid.New().String()), 0600)
 	if err != nil {
-		t.Fatalf("Failed to create machine-id file: %v", err)
+		t.Fatalf("failed to create machine-id file: %v", err)
 	}
 
 	return homeDir
@@ -85,13 +85,13 @@ func checkConfigFile(t *testing.T, homeDir string) bool {
 	if os.IsNotExist(err) {
 		return false
 	} else if err != nil {
-		t.Fatalf("Error checking config file: %v", err)
+		t.Fatalf("error checking config file: %v", err)
 	}
 
 	// Read the config file
 	data, err := os.ReadFile(configPath)
 	if err != nil {
-		t.Fatalf("Error reading config file: %v", err)
+		t.Fatalf("error reading config file: %v", err)
 	}
 
 	// Check if the file contains the installation_token
@@ -121,7 +121,7 @@ public_key: ""
 `
 	err := os.WriteFile(configPath, []byte(mockConfig), 0600)
 	if err != nil {
-		t.Fatalf("Failed to create mock config file: %v", err)
+		t.Fatalf("failed to create mock config file: %v", err)
 	}
 }
 
@@ -142,7 +142,7 @@ func createMockServers(t *testing.T, homeDir string) {
   }]
 }`
 	if err := os.WriteFile(filepath.Join(testConfigDir(homeDir), "servers.json"), []byte(servers), 0600); err != nil {
-		t.Fatalf("Failed to create mock server cache: %v", err)
+		t.Fatalf("failed to create mock server cache: %v", err)
 	}
 }
 
@@ -153,7 +153,7 @@ func execCommand(t *testing.T, args []string, homeDir string) (string, error) {
 	// Get the absolute path to the mbvpn binary
 	binPath, err := filepath.Abs("../../mbvpn")
 	if err != nil {
-		t.Fatalf("Failed to get binary path: %v", err)
+		t.Fatalf("failed to get binary path: %v", err)
 	}
 
 	// Create the command
