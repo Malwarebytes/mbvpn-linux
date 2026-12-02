@@ -215,25 +215,24 @@ func TestDisconnectCommandWithExtraArguments(t *testing.T) {
 	}
 }
 
-func TestDisconnectCommandWithDebugFlag(t *testing.T) {
+func TestDisconnectCommandProducesOutput(t *testing.T) {
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
 
-	// Execute the disconnect command with debug flag
-	output, err := execCommand(t, []string{"disconnect", "--debug"}, homeDir)
+	// Execute the disconnect command
+	output, err := execCommand(t, []string{"disconnect"}, homeDir)
 
 	// Command may fail due to system requirements
 	if err != nil {
 		// Check if it's a reasonable error (not a panic or crash)
 		if strings.Contains(output, "panic:") || strings.Contains(output, "goroutine") {
-			t.Errorf("Disconnect command crashed unexpectedly with debug flag: %s", output)
+			t.Errorf("Disconnect command crashed unexpectedly: %s", output)
 		}
 	}
 
-	// Debug output should contain some information
-	// At minimum, it should show some output (even if it's an error)
+	// The command should show some output (even if it's an error).
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Disconnect command with debug flag produced no output")
+		t.Errorf("Disconnect command produced no output")
 	}
 }

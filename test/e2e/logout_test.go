@@ -16,7 +16,7 @@ func TestLogoutWithActiveSession(t *testing.T) {
 	createMockSession(t, homeDir)
 
 	// Execute the logout command
-	output, err := execCommand(t, []string{"logout", "--debug"}, homeDir)
+	output, err := execCommand(t, []string{"logout"}, homeDir)
 
 	// Even if the command fails due to network or backend issues, we're testing the command execution
 	// not the actual deactivation process which requires real backend connectivity
@@ -45,7 +45,7 @@ func TestLogoutWithoutActiveSession(t *testing.T) {
 	// No need to create a mock session, we want to test logout without active session
 
 	// Execute the logout command
-	output, _ := execCommand(t, []string{"logout", "--debug"}, homeDir)
+	output, _ := execCommand(t, []string{"logout"}, homeDir)
 
 	// In the current implementation, logout succeeds even without an active session
 	// and prints "Logged out successfully!", so we should check for that message

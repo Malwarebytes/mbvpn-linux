@@ -45,26 +45,26 @@ func TestVersionCommandFormat(t *testing.T) {
 	assertVersionOutput(t, output)
 }
 
-func TestVersionCommandWithDebugFlag(t *testing.T) {
+func TestVersionCommandWithTraceFlag(t *testing.T) {
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
 
-	// Execute the version command with debug flag
-	output, err := execCommand(t, []string{"version", "--debug"}, homeDir)
+	// Execute the version command with trace flag
+	output, err := execCommand(t, []string{"version", "--trace"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Version command with debug flag failed with error: %v", err)
+		t.Errorf("Version command with trace flag failed with error: %v", err)
 	}
 
 	output = strings.TrimSpace(output)
 
-	// Validate the version separately from the debug banner.
-	assertVersionOutput(t, strings.TrimPrefix(output, "=== Running in debug mode ===\n"))
+	// Validate the version separately from the trace banner.
+	assertVersionOutput(t, strings.TrimPrefix(output, "=== Running in trace mode ===\n"))
 
-	// Should show debug mode indicator when --debug is used
-	if !strings.Contains(output, "=== Running in debug mode ===") {
-		t.Errorf("Expected debug mode indicator in output, got: %s", output)
+	// Should show trace mode indicator when --trace is used
+	if !strings.Contains(output, "=== Running in trace mode ===") {
+		t.Errorf("Expected trace mode indicator in output, got: %s", output)
 	}
 }
 

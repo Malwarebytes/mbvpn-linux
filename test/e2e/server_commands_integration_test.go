@@ -91,7 +91,7 @@ func TestServerCommandsConsistentBehaviorWithoutSession(t *testing.T) {
 	}
 }
 
-func TestServerCommandsWithDebugConsistency(t *testing.T) {
+func TestServerCommandsWithTraceConsistency(t *testing.T) {
 	// Create a temporary home directory
 	homeDir := setupTestHome(t)
 	defer cleanupTestHome(t, homeDir)
@@ -99,23 +99,23 @@ func TestServerCommandsWithDebugConsistency(t *testing.T) {
 	// Create a mock session
 	createMockSession(t, homeDir)
 
-	// Execute all three commands with debug flag
-	serversOutput, serversErr := execCommand(t, []string{"servers", "--debug"}, homeDir)
-	countriesOutput, countriesErr := execCommand(t, []string{"countries", "--debug"}, homeDir)
-	citiesOutput, citiesErr := execCommand(t, []string{"cities", "--debug"}, homeDir)
+	// Execute all three commands with trace flag
+	serversOutput, serversErr := execCommand(t, []string{"servers", "--trace"}, homeDir)
+	countriesOutput, countriesErr := execCommand(t, []string{"countries", "--trace"}, homeDir)
+	citiesOutput, citiesErr := execCommand(t, []string{"cities", "--trace"}, homeDir)
 
-	// All commands should handle debug flag consistently
+	// All commands should handle trace flag consistently
 	if serversErr != nil {
-		t.Errorf("Servers command with debug failed: %v", serversErr)
+		t.Errorf("Servers command with trace failed: %v", serversErr)
 	}
 	if countriesErr != nil {
-		t.Errorf("Countries command with debug failed: %v", countriesErr)
+		t.Errorf("Countries command with trace failed: %v", countriesErr)
 	}
 	if citiesErr != nil {
-		t.Errorf("Cities command with debug failed: %v", citiesErr)
+		t.Errorf("Cities command with trace failed: %v", citiesErr)
 	}
 
-	// All should show debug mode indicator
+	// All should show trace mode indicator
 	commands := map[string]string{
 		"servers":   serversOutput,
 		"countries": countriesOutput,
@@ -123,8 +123,8 @@ func TestServerCommandsWithDebugConsistency(t *testing.T) {
 	}
 
 	for cmd, output := range commands {
-		if !strings.Contains(output, "=== Running in debug mode ===") {
-			t.Errorf("%s command should show debug mode indicator, got: %s", cmd, output)
+		if !strings.Contains(output, "=== Running in trace mode ===") {
+			t.Errorf("%s command should show trace mode indicator, got: %s", cmd, output)
 		}
 	}
 }
