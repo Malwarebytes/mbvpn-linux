@@ -32,12 +32,12 @@ func TestServersCommandNoSession(t *testing.T) {
 
 	// Servers command works without session (uses cached data)
 	if err != nil {
-		t.Errorf("Servers command failed unexpectedly: %v", err)
+		t.Errorf("servers command failed unexpectedly: %v", err)
 	}
 
 	// Should show server information even without session
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Servers command should show server data even without session")
+		t.Errorf("servers command should show server data even without session")
 	}
 }
 
@@ -61,7 +61,7 @@ func TestServersCommandComprehensiveOutput(t *testing.T) {
 	output, err := execCommand(t, []string{"servers"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Servers command failed with error: %v", err)
+		t.Errorf("servers command failed with error: %v", err)
 	}
 
 	// Servers command should show the most detailed information
@@ -70,12 +70,12 @@ func TestServersCommandComprehensiveOutput(t *testing.T) {
 
 	// The output should not be empty for a properly functioning command
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Servers command produced empty output")
+		t.Errorf("servers command produced empty output")
 	}
 
 	// Should not contain error messages if session is active
 	if strings.Contains(output, "no active session") {
-		t.Errorf("Servers command with active session should not show session error")
+		t.Errorf("servers command with active session should not show session error")
 	}
 }
 
@@ -91,12 +91,12 @@ func TestServersCommandWithTraceFlag(t *testing.T) {
 	output, err := execCommand(t, []string{"servers", "--trace"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Servers command with trace flag failed with error: %v", err)
+		t.Errorf("servers command with trace flag failed with error: %v", err)
 	}
 
 	// Should show trace mode indicator
 	if !strings.Contains(output, "=== Running in trace mode ===") {
-		t.Errorf("Expected trace mode indicator in servers output, got: %s", output)
+		t.Errorf("expected trace mode indicator in servers output, got: %s", output)
 	}
 }
 
@@ -110,11 +110,11 @@ func TestServersCommandInvalidFlag(t *testing.T) {
 
 	// Should fail with error
 	if err == nil {
-		t.Errorf("Servers command with invalid flag should fail, but succeeded with output: %s", output)
+		t.Errorf("servers command with invalid flag should fail, but succeeded with output: %s", output)
 	}
 
 	// Should show error message about unknown flag
 	if !strings.Contains(output, "unknown flag") && !strings.Contains(output, "Error: unknown flag") {
-		t.Errorf("Expected error message about unknown flag, got: %s", output)
+		t.Errorf("expected error message about unknown flag, got: %s", output)
 	}
 }

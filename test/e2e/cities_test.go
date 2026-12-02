@@ -32,12 +32,12 @@ func TestCitiesCommandNoSession(t *testing.T) {
 
 	// Cities command works without session (uses cached data)
 	if err != nil {
-		t.Errorf("Cities command failed unexpectedly: %v", err)
+		t.Errorf("cities command failed unexpectedly: %v", err)
 	}
 
 	// Should show city information even without session
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Cities command should show city data even without session")
+		t.Errorf("cities command should show city data even without session")
 	}
 }
 
@@ -61,7 +61,7 @@ func TestCitiesCommandSpecificOutput(t *testing.T) {
 	output, err := execCommand(t, []string{"cities"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Cities command failed with error: %v", err)
+		t.Errorf("cities command failed with error: %v", err)
 	}
 
 	// Cities command should show city information without full server details
@@ -70,12 +70,12 @@ func TestCitiesCommandSpecificOutput(t *testing.T) {
 
 	// The output should not be empty for a properly functioning command
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Cities command produced empty output")
+		t.Errorf("cities command produced empty output")
 	}
 
 	// Should not contain error messages if session is active
 	if strings.Contains(output, "no active session") {
-		t.Errorf("Cities command with active session should not show session error")
+		t.Errorf("cities command with active session should not show session error")
 	}
 }
 
@@ -91,12 +91,12 @@ func TestCitiesCommandWithTraceFlag(t *testing.T) {
 	output, err := execCommand(t, []string{"cities", "--trace"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Cities command with trace flag failed with error: %v", err)
+		t.Errorf("cities command with trace flag failed with error: %v", err)
 	}
 
 	// Should show trace mode indicator
 	if !strings.Contains(output, "=== Running in trace mode ===") {
-		t.Errorf("Expected trace mode indicator in cities output, got: %s", output)
+		t.Errorf("expected trace mode indicator in cities output, got: %s", output)
 	}
 }
 
@@ -110,12 +110,12 @@ func TestCitiesCommandInvalidFlag(t *testing.T) {
 
 	// Should fail with error
 	if err == nil {
-		t.Errorf("Cities command with invalid flag should fail, but succeeded with output: %s", output)
+		t.Errorf("cities command with invalid flag should fail, but succeeded with output: %s", output)
 	}
 
 	// Should show error message about unknown flag
 	if !strings.Contains(output, "unknown flag") && !strings.Contains(output, "Error: unknown flag") {
-		t.Errorf("Expected error message about unknown flag, got: %s", output)
+		t.Errorf("expected error message about unknown flag, got: %s", output)
 	}
 }
 
@@ -135,20 +135,20 @@ func TestCitiesCommandFlagOrder(t *testing.T) {
 
 	// Both should work (Cobra supports both flag positions)
 	if err1 != nil {
-		t.Errorf("Flag before cities command failed: %v", err1)
+		t.Errorf("flag before cities command failed: %v", err1)
 	}
 
 	if err2 != nil {
-		t.Errorf("Flag after cities command failed: %v", err2)
+		t.Errorf("flag after cities command failed: %v", err2)
 	}
 
 	// Both should show trace mode
 	if !strings.Contains(output1, "=== Running in trace mode ===") {
-		t.Errorf("Flag before cities command should enable trace mode, got: %s", output1)
+		t.Errorf("flag before cities command should enable trace mode, got: %s", output1)
 	}
 
 	if !strings.Contains(output2, "=== Running in trace mode ===") {
-		t.Errorf("Flag after cities command should enable trace mode, got: %s", output2)
+		t.Errorf("flag after cities command should enable trace mode, got: %s", output2)
 	}
 }
 
@@ -166,11 +166,11 @@ func TestCitiesCommandArguments(t *testing.T) {
 	// Cities command doesn't expect arguments, but Cobra might ignore them
 	// The command should still execute successfully
 	if err != nil {
-		t.Errorf("Cities command with extra arguments failed: %v", err)
+		t.Errorf("cities command with extra arguments failed: %v", err)
 	}
 
 	// Should not contain session errors
 	if strings.Contains(output, "no active session") {
-		t.Errorf("Cities command with active session should not show session error")
+		t.Errorf("cities command with active session should not show session error")
 	}
 }

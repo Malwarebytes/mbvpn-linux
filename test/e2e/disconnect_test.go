@@ -20,7 +20,7 @@ func TestDisconnectCommandBasic(t *testing.T) {
 	if err != nil {
 		// Check if it's a reasonable error (not a panic or crash)
 		if strings.Contains(output, "panic:") || strings.Contains(output, "goroutine") {
-			t.Errorf("Disconnect command crashed unexpectedly: %s", output)
+			t.Errorf("disconnect command crashed unexpectedly: %s", output)
 		}
 
 		// Expected errors include sudo requirements or no active connections
@@ -34,13 +34,13 @@ func TestDisconnectCommandBasic(t *testing.T) {
 		}
 
 		if !hasValidError {
-			t.Errorf("Disconnect command failed with unexpected error: %s", output)
+			t.Errorf("disconnect command failed with unexpected error: %s", output)
 		}
 	}
 
 	// Output should not be empty in most cases
 	if strings.TrimSpace(output) == "" && err != nil {
-		t.Errorf("Disconnect command produced empty output with error: %v", err)
+		t.Errorf("disconnect command produced empty output with error: %v", err)
 	}
 }
 
@@ -54,10 +54,10 @@ func TestDisconnectCommandWithServer(t *testing.T) {
 	output, err := execCommand(t, []string{"disconnect", "TST"}, homeDir)
 
 	if err != nil {
-		t.Fatalf("Disconnect should succeed for an absent interface: %v, output: %s", err, output)
+		t.Fatalf("disconnect should succeed for an absent interface: %v, output: %s", err, output)
 	}
 	if !strings.Contains(output, "Disconnecting from mbvpn-e2e...") || !strings.Contains(output, "Disconnected.") {
-		t.Errorf("Expected successful disconnect using the resolved server hostname, got: %s", output)
+		t.Errorf("expected successful disconnect using the resolved server hostname, got: %s", output)
 	}
 }
 
@@ -70,16 +70,16 @@ func TestDisconnectCommandWithHelp(t *testing.T) {
 	output, err := execCommand(t, []string{"disconnect", "--help"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Disconnect command with help flag failed with error: %v", err)
+		t.Errorf("disconnect command with help flag failed with error: %v", err)
 	}
 
 	// Should show help text
 	if !strings.Contains(output, "Stops the VPN connection") {
-		t.Errorf("Expected help text in output, got: %s", output)
+		t.Errorf("expected help text in output, got: %s", output)
 	}
 
 	if !strings.Contains(output, "Usage:") {
-		t.Errorf("Expected usage information in output, got: %s", output)
+		t.Errorf("expected usage information in output, got: %s", output)
 	}
 }
 
@@ -92,12 +92,12 @@ func TestDisconnectCommandShortAlias(t *testing.T) {
 	output, err := execCommand(t, []string{"d", "--help"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Disconnect command short alias failed with error: %v", err)
+		t.Errorf("disconnect command short alias failed with error: %v", err)
 	}
 
 	// Should show help text for disconnect command
 	if !strings.Contains(output, "Stops the VPN connection") {
-		t.Errorf("Expected disconnect command help text, got: %s", output)
+		t.Errorf("expected disconnect command help text, got: %s", output)
 	}
 }
 
@@ -116,7 +116,7 @@ func TestDisconnectCommandOutputStructure(t *testing.T) {
 		for i, line := range lines {
 			// Lines should not contain Go stack traces or panic information
 			if strings.Contains(line, "panic:") || strings.Contains(line, "goroutine") {
-				t.Errorf("Disconnect output contains unexpected error trace on line %d: %s", i+1, line)
+				t.Errorf("disconnect output contains unexpected error trace on line %d: %s", i+1, line)
 			}
 		}
 	}
@@ -133,7 +133,7 @@ func TestDisconnectCommandFormattingConsistency(t *testing.T) {
 
 	// Both should have the same error status
 	if (err1 == nil) != (err2 == nil) {
-		t.Errorf("Disconnect command should have consistent error status across runs")
+		t.Errorf("disconnect command should have consistent error status across runs")
 	}
 
 	// Both should produce similar output structure (allowing for timestamps)
@@ -146,7 +146,7 @@ func TestDisconnectCommandFormattingConsistency(t *testing.T) {
 	lines2 := strings.Split(strings.TrimSpace(cleanOutput2), "\n")
 
 	if len(lines1) != len(lines2) {
-		t.Errorf("Disconnect command should produce consistent output structure across runs.\nFirst lines: %d\nSecond lines: %d", len(lines1), len(lines2))
+		t.Errorf("disconnect command should produce consistent output structure across runs.\nFirst lines: %d\nSecond lines: %d", len(lines1), len(lines2))
 	}
 }
 
@@ -160,10 +160,10 @@ func TestDisconnectCommandWithInvalidServer(t *testing.T) {
 	output, err := execCommand(t, []string{"disconnect", "e2e-missing"}, homeDir)
 
 	if err != nil {
-		t.Fatalf("Disconnect should succeed for an unknown, absent interface: %v, output: %s", err, output)
+		t.Fatalf("disconnect should succeed for an unknown, absent interface: %v, output: %s", err, output)
 	}
 	if !strings.Contains(output, "Disconnecting from e2e-missing...") || !strings.Contains(output, "Disconnected.") {
-		t.Errorf("Expected successful disconnect using the interface-name fallback, got: %s", output)
+		t.Errorf("expected successful disconnect using the interface-name fallback, got: %s", output)
 	}
 }
 
@@ -179,7 +179,7 @@ func TestDisconnectCommandNoActiveConnection(t *testing.T) {
 	if err != nil {
 		// Check if it's a reasonable error (not a panic or crash)
 		if strings.Contains(output, "panic:") || strings.Contains(output, "goroutine") {
-			t.Errorf("Disconnect command crashed unexpectedly: %s", output)
+			t.Errorf("disconnect command crashed unexpectedly: %s", output)
 		}
 
 		// Expected errors include no active connections or sudo requirements
@@ -193,7 +193,7 @@ func TestDisconnectCommandNoActiveConnection(t *testing.T) {
 		}
 
 		if !hasValidError {
-			t.Errorf("Disconnect command failed with unexpected error when no connection active: %s", output)
+			t.Errorf("disconnect command failed with unexpected error when no connection active: %s", output)
 		}
 	}
 }
@@ -208,10 +208,10 @@ func TestDisconnectCommandWithExtraArguments(t *testing.T) {
 	output, err := execCommand(t, []string{"disconnect", "TST", "extra-arg"}, homeDir)
 
 	if err != nil {
-		t.Fatalf("Disconnect should ignore extra arguments and succeed: %v, output: %s", err, output)
+		t.Fatalf("disconnect should ignore extra arguments and succeed: %v, output: %s", err, output)
 	}
 	if !strings.Contains(output, "Disconnecting from mbvpn-e2e...") || !strings.Contains(output, "Disconnected.") || strings.Contains(output, "extra-arg") {
-		t.Errorf("Expected successful disconnect using only the first argument, got: %s", output)
+		t.Errorf("expected successful disconnect using only the first argument, got: %s", output)
 	}
 }
 
@@ -227,12 +227,12 @@ func TestDisconnectCommandProducesOutput(t *testing.T) {
 	if err != nil {
 		// Check if it's a reasonable error (not a panic or crash)
 		if strings.Contains(output, "panic:") || strings.Contains(output, "goroutine") {
-			t.Errorf("Disconnect command crashed unexpectedly: %s", output)
+			t.Errorf("disconnect command crashed unexpectedly: %s", output)
 		}
 	}
 
 	// The command should show some output (even if it's an error).
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Disconnect command produced no output")
+		t.Errorf("disconnect command produced no output")
 	}
 }

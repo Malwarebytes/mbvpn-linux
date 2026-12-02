@@ -17,19 +17,19 @@ func TestStatusCommandNotLoggedIn(t *testing.T) {
 
 	// Status command works without session and shows network status
 	if err != nil {
-		t.Errorf("Status command failed unexpectedly: %v", err)
+		t.Errorf("status command failed unexpectedly: %v", err)
 	}
 
 	// Network status should be available without a session.
 	for _, field := range []string{"IP Address:", "Country:", "City:"} {
 		if !strings.Contains(output, field) {
-			t.Errorf("Expected network status field %q, got: %s", field, output)
+			t.Errorf("expected network status field %q, got: %s", field, output)
 		}
 	}
 
 	// HOME isolates configuration, not the host's WireGuard interfaces.
 	if !strings.Contains(output, "No active connections.") && !strings.Contains(output, "Connected to:") {
-		t.Errorf("Expected VPN status information, got: %s", output)
+		t.Errorf("expected VPN status information, got: %s", output)
 	}
 }
 
@@ -48,14 +48,14 @@ func TestStatusCommandNotConnected(t *testing.T) {
 	if err != nil {
 		// If it fails, it should be due to sudo requirements, not session issues
 		if !strings.Contains(output, "sudo") {
-			t.Errorf("Status command failed for unexpected reason: %v, output: %s", err, output)
+			t.Errorf("status command failed for unexpected reason: %v, output: %s", err, output)
 		}
 		return
 	}
 
 	// If it succeeds, check that output indicates not connected status
 	if !strings.Contains(output, "VPN enabled: false") && !strings.Contains(output, "No active connections") {
-		t.Errorf("Expected disconnected status message, got: %s", output)
+		t.Errorf("expected disconnected status message, got: %s", output)
 	}
 }
 
@@ -74,13 +74,13 @@ func TestStatusCommandProducesOutput(t *testing.T) {
 	if err != nil {
 		// If it fails, it should be due to sudo requirements
 		if !strings.Contains(output, "sudo") {
-			t.Errorf("Status command failed for unexpected reason: %v", err)
+			t.Errorf("status command failed for unexpected reason: %v", err)
 		}
 	}
 
 	// The command should show some output (even if it's an error).
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Status command produced no output")
+		t.Errorf("status command produced no output")
 	}
 }
 
@@ -93,21 +93,21 @@ func TestStatusCommandWithHelp(t *testing.T) {
 	output, err := execCommand(t, []string{"status", "--help"}, homeDir)
 
 	if err != nil {
-		t.Errorf("Status command with help flag failed with error: %v", err)
+		t.Errorf("status command with help flag failed with error: %v", err)
 	}
 
 	// Should show help text (check for key parts that exist in the actual output)
 	if !strings.Contains(output, "current VPN connection status") {
-		t.Errorf("Expected help text in output, got: %s", output)
+		t.Errorf("expected help text in output, got: %s", output)
 	}
 
 	if !strings.Contains(output, "Usage:") {
-		t.Errorf("Expected usage information in output, got: %s", output)
+		t.Errorf("expected usage information in output, got: %s", output)
 	}
 
 	// Should mention detailed information
 	if !strings.Contains(output, "Displays detailed information about the current VPN connection status") {
-		t.Errorf("Expected detailed description in help output, got: %s", output)
+		t.Errorf("expected detailed description in help output, got: %s", output)
 	}
 }
 
@@ -125,7 +125,7 @@ func TestStatusCommandFormattingConsistency(t *testing.T) {
 
 	// Both should have the same error status
 	if (err1 == nil) != (err2 == nil) {
-		t.Errorf("Status command should have consistent error status across runs")
+		t.Errorf("status command should have consistent error status across runs")
 	}
 
 	// Both should produce similar output structure (allowing for timestamps)
@@ -138,7 +138,7 @@ func TestStatusCommandFormattingConsistency(t *testing.T) {
 	lines2 := strings.Split(strings.TrimSpace(cleanOutput2), "\n")
 
 	if len(lines1) != len(lines2) {
-		t.Errorf("Status command should produce consistent output structure across runs.\nFirst lines: %d\nSecond lines: %d", len(lines1), len(lines2))
+		t.Errorf("status command should produce consistent output structure across runs.\nFirst lines: %d\nSecond lines: %d", len(lines1), len(lines2))
 	}
 }
 
@@ -157,7 +157,7 @@ func TestStatusCommandInvalidArguments(t *testing.T) {
 		if !strings.Contains(output, "not logged in") &&
 			!strings.Contains(output, "No active session") &&
 			!strings.Contains(output, "sudo") {
-			t.Errorf("Status command failed for unexpected reason with invalid args: %v, output: %s", err, output)
+			t.Errorf("status command failed for unexpected reason with invalid args: %v, output: %s", err, output)
 		}
 	}
 }
@@ -177,13 +177,13 @@ func TestStatusCommandOutputStructure(t *testing.T) {
 	if err != nil {
 		// If it fails, it should be due to sudo requirements
 		if !strings.Contains(output, "sudo") {
-			t.Errorf("Status command failed for unexpected reason: %v", err)
+			t.Errorf("status command failed for unexpected reason: %v", err)
 		}
 	}
 
 	// Output should not be empty
 	if strings.TrimSpace(output) == "" {
-		t.Errorf("Status command produced empty output")
+		t.Errorf("status command produced empty output")
 	}
 
 	// Output should be properly formatted (no error traces unless debug mode)
@@ -191,7 +191,7 @@ func TestStatusCommandOutputStructure(t *testing.T) {
 	for i, line := range lines {
 		// Lines should not contain Go stack traces or panic information
 		if strings.Contains(line, "panic:") || strings.Contains(line, "goroutine") {
-			t.Errorf("Status output contains unexpected error trace on line %d: %s", i+1, line)
+			t.Errorf("status output contains unexpected error trace on line %d: %s", i+1, line)
 		}
 	}
 }
