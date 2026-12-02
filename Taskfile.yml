@@ -68,7 +68,7 @@ tasks:
 
   test-integration:
     desc: Run integration tests
-    deps: [install:release]
+    deps: [build-release]
     cmds:
       - go test -tags=integration -v ./test/integration/...
 
