@@ -55,11 +55,10 @@ tasks:
         ./cmd/mbvpnd
 
   test:
-    desc: Run all tests
+    desc: Run unit and integration tests
     cmds:
       - task: test-unit
       - task: test-integration
-      - task: test-e2e
 
   test-unit:
     desc: Run unit tests only
@@ -73,19 +72,13 @@ tasks:
       - go test -tags=integration -v ./test/integration/...
 
   test-e2e:
-    desc: Run end-to-end tests in Docker
+    desc: Run live end-to-end tests in an isolated Docker container
     cmds:
-      - docker compose run --rm --build -e MBVPN_TEST_LICENSE_KEY mbvpn task test-e2e:run
+      - docker compose run --rm --build --no-deps -T -e MBVPN_TEST_LICENSE_KEY -e MBVPN_HOLOCRON_URL -e MBVPN_TEST_SERVER e2e
     env:
       MBVPN_TEST_LICENSE_KEY: "{{.MBVPN_TEST_LICENSE_KEY}}"
-
-  test-e2e:run:
-    desc: Install and run end-to-end tests on the current Linux host or container
-    deps: [install:release]
-    cmds:
-      - go test -tags=e2e -v ./test/e2e/...
-    env:
-      MBVPN_TEST_LICENSE_KEY: "{{.MBVPN_TEST_LICENSE_KEY}}"
+      MBVPN_HOLOCRON_URL: "{{.MBVPN_HOLOCRON_URL}}"
+      MBVPN_TEST_SERVER: "{{.MBVPN_TEST_SERVER}}"
 
   go-check:
     desc: Check gofmt formatting, go vet, go fix (host and Linux, all build tags), and go.mod/go.sum tidiness
