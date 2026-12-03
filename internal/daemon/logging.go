@@ -46,7 +46,7 @@ func failureReason(err error) string {
 	case errors.Is(err, apperrors.ErrNotFound), errors.Is(err, os.ErrNotExist):
 		return "not found"
 	}
-	if _, ok := errors.AsType[*apperrors.NetworkError](err); ok {
+	if _, ok := errors.AsType[*apperrors.NetworkError](err); ok || errors.As(err, &networkError) {
 		return "network error"
 	}
 	if _, ok := errors.AsType[*apperrors.ConfigError](err); ok {
