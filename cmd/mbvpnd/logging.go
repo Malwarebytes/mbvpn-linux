@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	log "github.com/sirupsen/logrus"
 )
@@ -12,6 +14,19 @@ import (
 // can still consume the output as plain text.
 type journalFormatter struct {
 	text log.TextFormatter
+}
+
+func startupFailure(err error) *log.Entry {
+	reason := "system error"
+	switch {
+	case errors.Is(err, os.ErrPermission):
+		reason = "permission denied"
+	case errors.Is(err, os.ErrNotExist):
+		reason = "not found"
+	case errors.Is(err, os.ErrExist):
+		reason = "already exists"
+	}
+	return log.WithField("reason", reason)
 }
 
 func (f *journalFormatter) Format(entry *log.Entry) ([]byte, error) {

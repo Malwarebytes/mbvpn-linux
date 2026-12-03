@@ -14,6 +14,7 @@ import (
 	"github.com/malwarebytes/mbvpn-linux/pkg/servers"
 	"github.com/malwarebytes/mbvpn-linux/pkg/session"
 	"github.com/malwarebytes/mbvpn-linux/pkg/vpn"
+	log "github.com/sirupsen/logrus"
 )
 
 type Service struct {
@@ -22,7 +23,24 @@ type Service struct {
 	mu         sync.Mutex
 }
 
-func (s *Service) Handle(ctx context.Context, caller rpc.Caller, request rpc.Request) (any, *rpc.Error) {
+func (s *Service) Handle(ctx context.Context, caller rpc.Caller, request rpc.Request) (result any, rpcErr *rpc.Error) {
+	operation := safeOperation(request.Method)
+	log.WithField("operation", operation).Debug("Request received")
+	defer func() {
+		if rpcErr != nil {
+			// These failures are logged where the underlying error is still available.
+			if rpcErr.Code != "internal" && rpcErr.Code != "operation_failed" {
+				log.WithFields(log.Fields{"operation": operation, "reason": rpcErr.Code}).Warn("Request rejected")
+			}
+			return
+		}
+		switch operation {
+		case "login", "logout", "connect", "disconnect":
+			log.WithField("operation", operation).Info("Operation completed")
+		default:
+			log.WithField("operation", operation).Debug("Request completed")
+		}
+	}()
 	if err := s.Authorizer.Authorize(caller); err != nil {
 		return nil, &rpc.Error{Code: "not_authorized", Message: "caller is not authorized"}
 	}
@@ -99,7 +117,7 @@ func (s *Service) login(uid uint32, code, key *string) (any, *rpc.Error) {
 		err = sessionService.LoginWithCode(*code)
 	}
 	if err != nil {
-		return nil, userError(err)
+		return nil, userError("login", err)
 	}
 	return map[string]any{"state": "active"}, nil
 }
@@ -109,14 +127,14 @@ func (s *Service) logout(uid uint32) (any, *rpc.Error) {
 	defer s.mu.Unlock()
 	sessionService, vpnService, err := s.newVpn(uid)
 	if err != nil {
-		return nil, internalError(err)
+		return nil, internalError("logout", err)
 	}
 	defer vpnService.Close()
 	if err := vpnService.Disconnect(""); err != nil {
-		return nil, userError(err)
+		return nil, userError("logout", err)
 	}
 	if err := sessionService.Logout(); err != nil {
-		return nil, userError(err)
+		return nil, userError("logout", err)
 	}
 	return map[string]any{"state": "logged_out"}, nil
 }
@@ -132,14 +150,14 @@ func (s *Service) connect(ctx context.Context, uid uint32, selector string) (any
 	}
 	sessionService, vpnService, err := s.newVpn(uid)
 	if err != nil {
-		return nil, internalError(err)
+		return nil, internalError("connect", err)
 	}
 	defer vpnService.Close()
 	if !sessionService.Active() {
 		return nil, &rpc.Error{Code: "not_authenticated", Message: "there is no active session"}
 	}
 	if err := vpnService.Connect(selector); err != nil {
-		return nil, userError(err)
+		return nil, userError("connect", err)
 	}
 	return map[string]any{"state": "connected", "server": selector}, nil
 }
@@ -152,14 +170,14 @@ func (s *Service) disconnect(ctx context.Context, uid uint32, server string, all
 	}
 	_, vpnService, err := s.newVpn(uid)
 	if err != nil {
-		return nil, internalError(err)
+		return nil, internalError("disconnect", err)
 	}
 	defer vpnService.Close()
 	if !allOwned && server == "" {
 		return nil, &rpc.Error{Code: "invalid_request", Message: "connection target is required"}
 	}
 	if err := vpnService.Disconnect(server); err != nil {
-		return nil, userError(err)
+		return nil, userError("disconnect", err)
 	}
 	return map[string]any{"state": "disconnected"}, nil
 }
@@ -169,7 +187,7 @@ func (s *Service) status(uid uint32) (any, *rpc.Error) {
 	store := connections.NewStore(directory)
 	connections, err := store.List()
 	if err != nil {
-		return nil, internalError(err)
+		return nil, internalError("status", err)
 	}
 	return map[string]any{"connections": connections}, nil
 }
@@ -182,18 +200,20 @@ func (s *Service) locations(uid uint32) (any, *rpc.Error) {
 	}
 	locations, err := holocron.GetVpnLocations()
 	if err != nil {
-		return nil, userError(err)
+		return nil, userError("locations", err)
 	}
 	if err := servers.NewDefaultServerStorage(directory).Save(locations); err != nil {
-		return nil, userError(err)
+		return nil, userError("locations", err)
 	}
 	return map[string]any{"locations": locations}, nil
 }
 
-func internalError(err error) *rpc.Error {
+func internalError(operation string, err error) *rpc.Error {
+	logFailure(operation, err)
 	return &rpc.Error{Code: "internal", Message: fmt.Sprintf("operation failed: %v", err)}
 }
-func userError(err error) *rpc.Error {
+func userError(operation string, err error) *rpc.Error {
+	logFailure(operation, err)
 	return &rpc.Error{Code: "operation_failed", Message: err.Error()}
 }
 
