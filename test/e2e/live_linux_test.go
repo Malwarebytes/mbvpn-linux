@@ -258,10 +258,33 @@ func TestLiveVPN(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Log("Connect and verify traffic through the VPN")
-	s.mustCLI("connect", "connect", server)
+	output = s.mustCLI("connect", "connect", server)
 	connected, err := status()
 	if err != nil || len(connected.Connections) != 1 || connected.Connections[0].InterfaceName == "" {
 		t.Fatal("daemon did not report the expected connection")
+	}
+	data, err := readDaemonFile("servers.json")
+	if err != nil {
+		t.Fatal("cannot read the daemon's location cache")
+	}
+	var locations remote.VpnLocations
+	if err := json.Unmarshal(data, &locations); err != nil {
+		t.Fatal("invalid location cache")
+	}
+	matched := false
+	for _, country := range locations.Countries {
+		for _, city := range country.Cities {
+			for _, server := range city.Servers {
+				shortName, _, _ := strings.Cut(server.Hostname, ".")
+				message := fmt.Sprintf("VPN connected: %s, %s (%s)", country.Name, city.Name, server.Hostname)
+				if shortName == connected.Connections[0].ServerName && strings.Contains(output, message) {
+					matched = true
+				}
+			}
+		}
+	}
+	if !matched {
+		t.Fatalf("connect did not report the selected server location: %s", output)
 	}
 	iface := connected.Connections[0].InterfaceName
 	output = s.mustCLI("status", "status")

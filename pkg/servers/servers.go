@@ -18,6 +18,12 @@ type ServerStorage interface {
 	GetByServerName(name string) (*remote.Server, error)
 }
 
+type Selection struct {
+	Server  remote.Server
+	Country string
+	City    string
+}
+
 func NewDefaultServerStorage(dirProvider config.DirectoryProvider) ServerStorage {
 	return &DefaultServerStorage{
 		dirProvider: dirProvider,
@@ -77,27 +83,41 @@ func (s *DefaultServerStorage) GetByServerName(name string) (*remote.Server, err
 	if err != nil {
 		return nil, fmt.Errorf("failed to get locations: %w", err)
 	}
+	selected := Select(locations, name)
+	if selected == nil {
+		return nil, nil
+	}
+	return &selected.Server, nil
+}
 
+func Select(locations *remote.VpnLocations, name string) *Selection {
 	for _, country := range locations.Countries {
 		for _, city := range country.Cities {
 			for _, server := range city.Servers {
 				shortHost, _, _ := strings.Cut(server.Hostname, ".")
 				if server.Hostname == name || shortHost == name {
-					return &server, nil
+					return &Selection{Server: server, Country: country.Name, City: city.Name}
 				}
 			}
-			if city.Code == name || city.Name == name {
-				return &city.Servers[randomInt(len(city.Servers))], nil
+			if (city.Code == name || city.Name == name) && len(city.Servers) > 0 {
+				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}
 			}
 		}
 		if country.Code == name || country.Name == name {
-			randomCity := country.Cities[randomInt(len(country.Cities))]
-			randomServer := randomCity.Servers[randomInt(len(randomCity.Servers))]
-			return &randomServer, nil
+			var available []remote.City
+			for _, city := range country.Cities {
+				if len(city.Servers) > 0 {
+					available = append(available, city)
+				}
+			}
+			if len(available) > 0 {
+				city := available[randomInt(len(available))]
+				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}
+			}
 		}
 	}
 
-	return nil, nil
+	return nil
 }
 
 func randomInt(max int) int {

@@ -99,7 +99,7 @@ func (s *Service) newSession(uid uint32) session.SessionManager {
 	return session.NewDefaultSessionManager(configuration, holocron)
 }
 
-func (s *Service) newVpn(uid uint32) (session.SessionManager, vpn.Vpn, error) {
+func (s *Service) newVpn(uid uint32) (session.SessionManager, *vpn.DefaultVpn, error) {
 	configuration, directory, holocron := s.newConfig(uid)
 	vpnService, err := vpn.NewDefaultVpn(configuration, holocron, servers.NewDefaultServerStorage(directory), directory)
 	if err != nil {
@@ -156,10 +156,14 @@ func (s *Service) connect(ctx context.Context, uid uint32, selector string) (any
 	if !sessionService.Active() {
 		return nil, &rpc.Error{Code: "not_authenticated", Message: "there is no active session"}
 	}
-	if err := vpnService.Connect(selector); err != nil {
+	selected, err := vpnService.ConnectWithDetails(selector)
+	if err != nil {
 		return nil, userError("connect", err)
 	}
-	return map[string]any{"state": "connected", "server": selector}, nil
+	return map[string]any{
+		"state": "connected", "server": selector,
+		"country": selected.Country, "city": selected.City, "hostname": selected.Server.Hostname,
+	}, nil
 }
 
 func (s *Service) disconnect(ctx context.Context, uid uint32, server string, allOwned bool) (any, *rpc.Error) {
