@@ -2,11 +2,17 @@ package cmd
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 )
 
@@ -169,5 +175,93 @@ func TestCLIExecution(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCLIDaemonCommandOutput(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   []string
+		method string
+		params string
+		result string
+		output string
+	}{
+		{"connect", []string{"connect", "US"}, "connect", `{"selector":"US"}`, `{"country":"United States","city":"New York","hostname":"vpn01.us.example.com"}`, "✔ VPN connected: United States, New York (vpn01.us.example.com)\n"},
+		{"connect old daemon", []string{"connect", "US"}, "connect", `{"selector":"US"}`, `{"state":"connected","server":"US"}`, "✔ VPN connected using selection: US\n"},
+		{"connect partial details", []string{"connect", "US"}, "connect", `{"selector":"US"}`, `{"country":"United States","hostname":"vpn01.us.example.com"}`, "✔ VPN connected: United States, Unknown city (vpn01.us.example.com)\n"},
+		{"disconnect all", []string{"disconnect"}, "disconnect", `{"all_owned":true,"server":""}`, `{}`, "✔ Disconnect request completed.\n"},
+		{"disconnect server", []string{"disconnect", "example"}, "disconnect", `{"all_owned":false,"server":"example"}`, `{}`, "✔ Disconnect request completed.\n"},
+		{"logout", []string{"logout"}, "logout", `null`, `{}`, "✔ Logged out; local session removed.\n"},
+	}
+	for _, tt := range tests {
+		for _, fail := range []bool{false, true} {
+			name := tt.name + "/success"
+			if fail {
+				name = tt.name + "/failure"
+			}
+			t.Run(name, func(t *testing.T) {
+				// Use a short path to stay within the Unix socket path limit.
+				dir, err := os.MkdirTemp("", "mbvpn-")
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.RemoveAll(dir) })
+				socket := filepath.Join(dir, "daemon.sock")
+				listener, err := net.Listen("unix", socket)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { listener.Close() })
+
+				type serverResult struct {
+					request rpc.Request
+					err     error
+				}
+				done := make(chan serverResult, 1)
+				go func() {
+					conn, err := listener.Accept()
+					if err != nil {
+						done <- serverResult{err: err}
+						return
+					}
+					defer conn.Close()
+					request, err := rpc.ReadRequest(conn)
+					if err == nil {
+						response := rpc.Response{ID: request.ID, Result: json.RawMessage(tt.result)}
+						if fail {
+							response.Error = &rpc.Error{Code: "operation_failed", Message: "daemon failure"}
+						}
+						err = rpc.WriteResponse(conn, response)
+					}
+					done <- serverResult{request: request, err: err}
+				}()
+
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				args := append([]string{"-test.run=^TestCLIProcess$", "--"}, tt.args...)
+				command := exec.CommandContext(ctx, os.Args[0], args...)
+				command.Env = append(os.Environ(), "MBVPN_TEST_CLI_PROCESS=1", "NO_COLOR=1", "TERM=dumb", "MBVPN_SOCKET="+socket)
+				var stdout, stderr bytes.Buffer
+				command.Stdout, command.Stderr = &stdout, &stderr
+				err = command.Run()
+				listener.Close()
+				result := <-done
+				if result.err != nil {
+					t.Fatalf("fake daemon: %v", result.err)
+				}
+				if result.request.Method != tt.method || string(result.request.Params) != tt.params {
+					t.Errorf("unexpected request: %s %s", result.request.Method, result.request.Params)
+				}
+				if fail {
+					exitErr, ok := err.(*exec.ExitError)
+					if !ok || exitErr.ExitCode() != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "daemon failure") {
+						t.Errorf("expected failure without success output; err: %v, stdout: %q, stderr: %q", err, stdout.String(), stderr.String())
+					}
+				} else if err != nil || stdout.String() != tt.output || stderr.Len() != 0 {
+					t.Errorf("unexpected result; err: %v, stdout: %q, stderr: %q", err, stdout.String(), stderr.String())
+				}
+			})
+		}
 	}
 }

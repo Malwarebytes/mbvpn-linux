@@ -1,12 +1,89 @@
 package vpn
 
 import (
+	"errors"
+	"net"
 	"os"
 	"testing"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/connections"
+	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
+	"github.com/malwarebytes/mbvpn-linux/pkg/servers"
+	"github.com/malwarebytes/mbvpn-linux/pkg/wireguard"
 )
+
+type connectHolocron struct{ remote.Holocron }
+
+func (connectHolocron) VpnRegisterPublicKey(string, string) (*remote.VpnIpAddresses, error) {
+	return &remote.VpnIpAddresses{IpV4: "10.0.0.1/32"}, nil
+}
+
+type connectWireGuard struct {
+	wireguard.Manager
+	configured   wireguard.DeviceConfig
+	configureErr error
+}
+
+func (*connectWireGuard) CreateInterface(string) error { return nil }
+func (*connectWireGuard) RemoveInterface(string) error { return nil }
+func (m *connectWireGuard) Configure(_ string, cfg wireguard.DeviceConfig) error {
+	m.configured = cfg
+	return m.configureErr
+}
+func (*connectWireGuard) AssignAddresses(string, []string) error   { return nil }
+func (*connectWireGuard) SetInterfaceUp(string) error              { return nil }
+func (*connectWireGuard) AddRoutes(string, []string, net.IP) error { return nil }
+
+func TestConnectWithDetails(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		name := "success"
+		if fail {
+			name = "configure failure"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := config.NewDirectoryProvider(t.TempDir())
+			cfg := config.NewYamlConfigProvider(dir)
+			if err := cfg.StoreInstallationToken("token"); err != nil {
+				t.Fatal(err)
+			}
+			if err := cfg.StoreData("device-public", "device-private"); err != nil {
+				t.Fatal(err)
+			}
+			storage := servers.NewDefaultServerStorage(dir)
+			locations := &remote.VpnLocations{Countries: []remote.Country{{
+				Code: "US", Name: "United States", Cities: []remote.City{
+					{Name: "New York", Servers: []remote.Server{{Hostname: "ny.example.com", IPv4AddrIn: "192.0.2.1", PublicKey: "ny-key"}}},
+					{Name: "Los Angeles", Servers: []remote.Server{{Hostname: "la.example.com", IPv4AddrIn: "192.0.2.2", PublicKey: "la-key"}}},
+				},
+			}}}
+			if err := storage.Save(locations); err != nil {
+				t.Fatal(err)
+			}
+			wg := &connectWireGuard{}
+			if fail {
+				wg.configureErr = errors.New("configure failed")
+			}
+			vpn := &DefaultVpn{cfgProvider: cfg, holocron: connectHolocron{}, serverStorage: storage, wgManager: wg, connections: connections.NewStore(dir)}
+			selected, err := vpn.ConnectWithDetails("US")
+			if fail {
+				if err == nil || selected != nil {
+					t.Fatalf("expected error and no selection, got %+v, %v", selected, err)
+				}
+				return
+			}
+			if err != nil || selected == nil {
+				t.Fatalf("connect failed: %v", err)
+			}
+			if selected.Country != "United States" || len(wg.configured.Peers) != 1 || wg.configured.Peers[0].PublicKey != selected.Server.PublicKey || wg.configured.Peers[0].Endpoint != selected.Server.IPv4AddrIn+":51820" {
+				t.Fatalf("reported selection does not match configured peer: %+v, %+v", selected, wg.configured.Peers)
+			}
+			if (selected.City == "New York" && selected.Server.Hostname != "ny.example.com") || (selected.City == "Los Angeles" && selected.Server.Hostname != "la.example.com") || (selected.City != "New York" && selected.City != "Los Angeles") {
+				t.Fatalf("reported city does not match server: %+v", selected)
+			}
+		})
+	}
+}
 
 // Mock DirectoryProvider for error testing
 type mockDirectoryProvider struct {

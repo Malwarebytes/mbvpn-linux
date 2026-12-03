@@ -33,7 +33,7 @@ type DefaultVpn struct {
 	connections   connections.Store
 }
 
-func NewDefaultVpn(cfgProvider config.ConfigProvider, holocron remote.Holocron, serverStorage servers.ServerStorage, dirProvider config.DirectoryProvider) (Vpn, error) {
+func NewDefaultVpn(cfgProvider config.ConfigProvider, holocron remote.Holocron, serverStorage servers.ServerStorage, dirProvider config.DirectoryProvider) (*DefaultVpn, error) {
 	mgr, err := wireguard.NewManager()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create wireguard manager: %w", err)
@@ -231,19 +231,25 @@ func getCountryFlag(countryCode string) string {
 }
 
 func (vpn *DefaultVpn) Connect(cfg string) error {
+	_, err := vpn.ConnectWithDetails(cfg)
+	return err
+}
+
+func (vpn *DefaultVpn) ConnectWithDetails(cfg string) (*servers.Selection, error) {
 	installationToken, err := vpn.cfgProvider.GetInstallationToken()
 	if err != nil {
-		return errors.NewConfigError("get installation token", err)
+		return nil, errors.NewConfigError("get installation token", err)
 	}
 
-	server, err := vpn.serverStorage.GetByServerName(cfg)
+	locations, err := vpn.serverStorage.Get()
 	if err != nil {
-		return errors.NewConfigError("get server by name", err)
+		return nil, errors.NewConfigError("get server by name", fmt.Errorf("failed to get locations: %w", err))
 	}
-
-	if server == nil {
-		return errors.NewUserError(fmt.Sprintf("Server %s not found", cfg), errors.ErrNotFound)
+	selected := servers.Select(locations, cfg)
+	if selected == nil {
+		return nil, errors.NewUserError(fmt.Sprintf("Server %s not found", cfg), errors.ErrNotFound)
 	}
+	server := selected.Server
 
 	ifaceName := sanitizeInterfaceName(server.Hostname)
 
@@ -253,30 +259,30 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 		log.Debug("Generating VPN keys")
 		publicKey, _, privateKey, keyErr := generateKeys()
 		if keyErr != nil {
-			return errors.NewVPNError("generate keys", keyErr)
+			return nil, errors.NewVPNError("generate keys", keyErr)
 		}
 
 		err = vpn.cfgProvider.StoreData(publicKey.String(), privateKey.String())
 		if err != nil {
-			return errors.NewConfigError("store keys", err)
+			return nil, errors.NewConfigError("store keys", err)
 		}
 
 		keyData, err = vpn.cfgProvider.Get()
 		if err != nil {
-			return errors.NewConfigError("get updated config", err)
+			return nil, errors.NewConfigError("get updated config", err)
 		}
 	}
 
 	log.Debug("Registering VPN public key")
 	ipAddrs, err := vpn.holocron.VpnRegisterPublicKey(installationToken, keyData.PublicKey)
 	if err != nil {
-		return errors.NewNetworkError("register public key", err)
+		return nil, errors.NewNetworkError("register public key", err)
 	}
 
 	// Never replace a pre-existing interface. It may belong to another user or service.
 	log.Debug("Creating WireGuard interface")
 	if err := vpn.wgManager.CreateInterface(ifaceName); err != nil {
-		return errors.NewVPNError("create interface", err)
+		return nil, errors.NewVPNError("create interface", err)
 	}
 
 	// Determine port from server's port ranges, fallback to 51820
@@ -297,7 +303,7 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 	}
 	if err := vpn.wgManager.Configure(ifaceName, wgCfg); err != nil {
 		vpn.cleanupInterface(ifaceName)
-		return errors.NewVPNError("configure device", err)
+		return nil, errors.NewVPNError("configure device", err)
 	}
 
 	// Assign addresses
@@ -305,14 +311,14 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 	addrs := []string{ipAddrs.IpV4, ipAddrs.IpV6}
 	if err := vpn.wgManager.AssignAddresses(ifaceName, addrs); err != nil {
 		vpn.cleanupInterface(ifaceName)
-		return errors.NewVPNError("assign addresses", err)
+		return nil, errors.NewVPNError("assign addresses", err)
 	}
 
 	// Bring interface up
 	log.Debug("Bringing interface up")
 	if err := vpn.wgManager.SetInterfaceUp(ifaceName); err != nil {
 		vpn.cleanupInterface(ifaceName)
-		return errors.NewVPNError("set interface up", err)
+		return nil, errors.NewVPNError("set interface up", err)
 	}
 
 	// Parse endpoint IP for routing
@@ -322,17 +328,17 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 	log.Debug("Adding VPN routes")
 	if err := vpn.wgManager.AddRoutes(ifaceName, []string{"0.0.0.0/0", "::/0"}, endpointIP); err != nil {
 		vpn.cleanupInterface(ifaceName)
-		return errors.NewVPNError("add routes", err)
+		return nil, errors.NewVPNError("add routes", err)
 	}
 	if err := vpn.connections.Save(connections.Connection{
 		InterfaceName: ifaceName, ServerName: strings.Split(server.Hostname, ".")[0],
 		DevicePublicKey: keyData.PublicKey, PeerPublicKey: server.PublicKey,
 	}); err != nil {
 		vpn.cleanupInterface(ifaceName)
-		return errors.NewConfigError("save connection", err)
+		return nil, errors.NewConfigError("save connection", err)
 	}
 
-	return nil
+	return selected, nil
 }
 
 func (vpn *DefaultVpn) cleanupInterface(name string) {

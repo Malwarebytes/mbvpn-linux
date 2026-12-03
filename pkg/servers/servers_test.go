@@ -431,6 +431,65 @@ func TestDefaultServerStorage_GetByServerName(t *testing.T) {
 	})
 }
 
+func TestSelectReportsLocationOfSelectedServer(t *testing.T) {
+	locations := createTestLocations()
+	for _, tt := range []struct {
+		selector string
+		country  string
+		city     string
+	}{
+		{"vpn01.lax.example.com", "United States", "Los Angeles"},
+		{"vpn01", "United States", "New York"},
+		{"NYC", "United States", "New York"},
+		{"New York", "United States", "New York"},
+		{"US", "United States", ""},
+		{"United Kingdom", "United Kingdom", "London"},
+	} {
+		t.Run(tt.selector, func(t *testing.T) {
+			for range 50 {
+				selected := Select(locations, tt.selector)
+				if selected == nil || selected.Country != tt.country || (tt.city != "" && selected.City != tt.city) {
+					t.Fatalf("unexpected selection: %+v", selected)
+				}
+				matched := false
+				for _, country := range locations.Countries {
+					for _, city := range country.Cities {
+						for _, server := range city.Servers {
+							if server.Hostname == selected.Server.Hostname && city.Name == selected.City && country.Name == selected.Country {
+								matched = true
+							}
+						}
+					}
+				}
+				if !matched {
+					t.Fatalf("location does not match server: %+v", selected)
+				}
+			}
+		})
+	}
+}
+
+func TestSelectSkipsEmptyLocations(t *testing.T) {
+	locations := &remote.VpnLocations{Countries: []remote.Country{
+		{Code: "EMPTY"},
+		{Code: "US", Name: "United States", Cities: []remote.City{
+			{Code: "EMPTYCITY"},
+			{Code: "NYC", Name: "New York", Servers: []remote.Server{{Hostname: "vpn.example.com"}}},
+		}},
+	}}
+	for _, selector := range []string{"EMPTY", "EMPTYCITY", "missing"} {
+		if got := Select(locations, selector); got != nil {
+			t.Errorf("Select(%q) = %+v, want nil", selector, got)
+		}
+	}
+	for range 50 {
+		selected := Select(locations, "US")
+		if selected == nil || selected.City != "New York" || selected.Server.Hostname != "vpn.example.com" {
+			t.Fatalf("unexpected selection: %+v", selected)
+		}
+	}
+}
+
 func TestDefaultServerStorage_GetByServerName_Errors(t *testing.T) {
 	t.Run("Error when no data saved", func(t *testing.T) {
 		dirProvider, cleanup := setupTestDir(t)

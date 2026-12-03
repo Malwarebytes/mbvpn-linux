@@ -42,8 +42,14 @@ func (c daemonClient) login(params map[string]string) error {
 	return nil
 }
 
-func (c daemonClient) Logout() error { return c.call("logout", nil, nil) }
-func (c daemonClient) Active() bool  { return true }
+func (c daemonClient) Logout() error {
+	if err := c.call("logout", nil, nil); err != nil {
+		return err
+	}
+	output.PrintMsg("Logged out; local session removed.", output.MsgSuccess)
+	return nil
+}
+func (c daemonClient) Active() bool { return true }
 
 func (c daemonClient) Servers(showCities bool, showServers bool) error {
 	var result struct {
@@ -78,11 +84,34 @@ func (c daemonClient) Servers(showCities bool, showServers bool) error {
 	return nil
 }
 func (c daemonClient) Connect(selector string) error {
-	return c.call("connect", map[string]string{"selector": selector}, nil)
+	var result struct {
+		Country  string `json:"country"`
+		City     string `json:"city"`
+		Hostname string `json:"hostname"`
+	}
+	if err := c.call("connect", map[string]string{"selector": selector}, &result); err != nil {
+		return err
+	}
+	if result.Hostname != "" {
+		if result.Country == "" {
+			result.Country = "Unknown country"
+		}
+		if result.City == "" {
+			result.City = "Unknown city"
+		}
+		output.PrintMsg(fmt.Sprintf("VPN connected: %s, %s (%s)", result.Country, result.City, result.Hostname), output.MsgSuccess)
+	} else {
+		output.PrintMsg(fmt.Sprintf("VPN connected using selection: %s", selector), output.MsgSuccess)
+	}
+	return nil
 }
 func (c daemonClient) Disconnect(server string) error {
 	params := map[string]any{"server": server, "all_owned": server == ""}
-	return c.call("disconnect", params, nil)
+	if err := c.call("disconnect", params, nil); err != nil {
+		return err
+	}
+	output.PrintMsg("Disconnect request completed.", output.MsgSuccess)
+	return nil
 }
 func (c daemonClient) Status() error {
 	var result struct {
