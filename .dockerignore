@@ -1,0 +1,7 @@
+.env
+.git
+.jj
+/mbvpn
+/mbvpnd
+/build
+/dist
