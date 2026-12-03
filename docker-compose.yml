@@ -3,7 +3,8 @@ services:
     build: .
     privileged: true
     env_file:
-      - ./.env
+      - path: ./.env
+        required: false
     cap_add:
       - NET_ADMIN
       - SYS_MODULE
@@ -22,3 +23,15 @@ services:
       - net.ipv4.conf.all.src_valid_mark=1
     stdin_open: true
     tty: true
+
+  # Live tests use a separate network namespace and do not need systemd or the
+  # host cgroup tree. NET_ADMIN is needed to configure the WireGuard tunnel.
+  e2e:
+    build: .
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - .:/app:ro
+    entrypoint: ["bash", "/app/test/e2e/run.sh"]
