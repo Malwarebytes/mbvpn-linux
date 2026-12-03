@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -45,6 +46,9 @@ func TestNewHandler(t *testing.T) {
 	handler := NewHandler()
 	if handler == nil {
 		t.Fatal("NewHandler should return a non-nil handler")
+	}
+	if handler.debug != config.Debug() {
+		t.Errorf("handler debug = %t, want %t", handler.debug, config.Debug())
 	}
 }
 
@@ -247,10 +251,6 @@ func TestUserErrorExtraction(t *testing.T) {
 }
 
 func TestHandlerDebugMode(t *testing.T) {
-	// Test debug mode behavior
-	// Note: This test depends on the config.Debug() function
-	// In a real scenario, you might want to inject debug mode as a parameter
-
 	handler := &Handler{debug: true}
 	userErr := NewUserError("User message", errors.New("underlying error"))
 
@@ -282,8 +282,9 @@ func TestHandlerNonDebugMode(t *testing.T) {
 		handler.Handle(userErr)
 	})
 
-	// In non-debug mode, underlying error details should not be logged to stderr
-	// Note: They might still be logged to the log output, but not printed to stderr
+	if strings.Contains(logBuffer.String(), "underlying error") {
+		t.Error("Release mode should not log underlying user error details")
+	}
 }
 
 // TestHandler_Integration tests the handler with various error combinations

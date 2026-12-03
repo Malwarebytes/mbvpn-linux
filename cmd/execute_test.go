@@ -46,7 +46,7 @@ func TestCLIThemeExecution(t *testing.T) {
 }
 
 func TestCLIExecution(t *testing.T) {
-	tests := []struct {
+	type testCase struct {
 		name        string
 		args        []string
 		exitCode    int
@@ -54,11 +54,12 @@ func TestCLIExecution(t *testing.T) {
 		stderrHas   []string
 		stdoutLacks []string
 		stderrLacks []string
-	}{
+	}
+	tests := []testCase{
 		{
 			name:        "root help",
 			args:        []string{"--help"},
-			stdoutHas:   []string{"USAGE", "COMMANDS", "mbvpn", "connect", "version", "completion", "--debug", "--trace"},
+			stdoutHas:   []string{"USAGE", "COMMANDS", "mbvpn", "connect", "version", "completion"},
 			stdoutLacks: []string{"--version", "Generates manpages"},
 		},
 		{
@@ -113,12 +114,24 @@ func TestCLIExecution(t *testing.T) {
 			stdoutHas: []string{".TH MBVPN 1", ".SH NAME"},
 		},
 	}
+	errorTest := testCase{
+		name:      "daemon connection error",
+		args:      []string{"status"},
+		exitCode:  1,
+		stderrHas: []string{"connect to mbvpnd"},
+	}
+	if config.Debug() {
+		errorTest.stderrHas = append(errorTest.stderrHas, "Error details: connect to mbvpnd")
+	} else {
+		errorTest.stderrLacks = append(errorTest.stderrLacks, "Error details:")
+	}
+	tests = append(tests, errorTest)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			args := append([]string{"-test.run=^TestCLIProcess$", "--"}, tt.args...)
 			command := exec.Command(os.Args[0], args...)
-			command.Env = append(os.Environ(), "MBVPN_TEST_CLI_PROCESS=1", "NO_COLOR=1", "TERM=dumb")
+			command.Env = append(os.Environ(), "MBVPN_TEST_CLI_PROCESS=1", "NO_COLOR=1", "TERM=dumb", "MBVPN_SOCKET="+t.TempDir()+"/missing.sock")
 			var stdout, stderr bytes.Buffer
 			command.Stdout = &stdout
 			command.Stderr = &stderr

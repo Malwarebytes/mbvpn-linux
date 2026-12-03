@@ -29,6 +29,7 @@ tasks:
         go build {{.GOFLAGS}}
         {{.LDFLAGS}}
         -o {{.BINARY_NAME}}
+        -tags=mbvpn_debug
         -gcflags="{{.DEBUG_GCFLAGS}}"
         ./cmd/mbvpn
       - >-
@@ -65,6 +66,7 @@ tasks:
     desc: Run unit tests only
     cmds:
       - go test ./...
+      - go test -tags=mbvpn_debug ./...
 
   test-integration:
     desc: Run integration tests

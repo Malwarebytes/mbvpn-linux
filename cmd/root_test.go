@@ -1,9 +1,13 @@
 package cmd
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
+	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
+	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
@@ -28,28 +32,6 @@ your privacy settings from the terminal. Requires a valid Malwarebytes license.`
 	}
 }
 
-func TestRootCommandFlags(t *testing.T) {
-	// Test debug flag
-	debugFlag := rootCmd.PersistentFlags().Lookup("debug")
-	if debugFlag == nil {
-		t.Error("Expected debug flag to be defined")
-	} else {
-		if debugFlag.Usage != "Run command in debug mode." {
-			t.Errorf("Expected debug flag usage to be 'Run command in debug mode.', got '%s'", debugFlag.Usage)
-		}
-	}
-
-	// Test trace flag
-	traceFlag := rootCmd.PersistentFlags().Lookup("trace")
-	if traceFlag == nil {
-		t.Error("Expected trace flag to be defined")
-	} else {
-		if traceFlag.Usage != "Run command in trace mode with request/response metadata logging." {
-			t.Errorf("Expected trace flag usage to be 'Run command in trace mode with full request/response logging.', got '%s'", traceFlag.Usage)
-		}
-	}
-}
-
 func TestRootCommandSubcommands(t *testing.T) {
 	expectedCommands := []string{"login", "logout", "servers", "countries", "cities", "connect", "disconnect", "status", "version"}
 
@@ -67,21 +49,38 @@ func TestRootCommandSubcommands(t *testing.T) {
 	}
 }
 
-func TestPersistentPreRunInitializesErrorHandler(t *testing.T) {
+func TestPersistentPreRunConfiguresLogging(t *testing.T) {
+	logger := log.StandardLogger()
+	oldLevel, oldOutput := logger.GetLevel(), logger.Out
+	defer func() {
+		logger.SetLevel(oldLevel)
+		logger.SetOutput(oldOutput)
+	}()
+	var logs bytes.Buffer
+	logger.SetOutput(&logs)
+
 	// Create a simple test command with the same PersistentPreRun
 	testCmd := &cobra.Command{
 		Use:              "test",
 		PersistentPreRun: rootCmd.PersistentPreRun,
 	}
-	testCmd.PersistentFlags().Bool("debug", false, "Run command in debug mode.")
-	testCmd.PersistentFlags().Bool("trace", false, "Run command in trace mode.")
-
 	// Execute PersistentPreRun
 	testCmd.PersistentPreRun(testCmd, []string{})
 
 	// Verify ErrorHandler is initialized
 	if ErrorHandler == nil {
 		t.Error("Expected ErrorHandler to be initialized")
+	}
+	wantLevel := log.InfoLevel
+	if config.Debug() {
+		wantLevel = log.DebugLevel
+	}
+	if got := logger.GetLevel(); got != wantLevel {
+		t.Errorf("log level = %v, want %v", got, wantLevel)
+	}
+	log.Debug("debug event")
+	if got := strings.Contains(logs.String(), "debug event"); got != config.Debug() {
+		t.Errorf("debug event present = %t, want %t", got, config.Debug())
 	}
 }
 
