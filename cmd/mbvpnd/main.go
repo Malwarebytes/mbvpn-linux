@@ -10,9 +10,11 @@ import (
 
 	"github.com/malwarebytes/mbvpn-linux/internal/daemon"
 	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
+	log "github.com/sirupsen/logrus"
 )
 
 func main() {
+	configureLogging(log.StandardLogger(), os.Stderr)
 	var socket string
 	var group string
 	flag.StringVar(&socket, "socket", "/run/mbvpn/mbvpnd.sock", "Unix socket path")
