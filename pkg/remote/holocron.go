@@ -367,7 +367,7 @@ func (api *DefaultHolocron) doRequest(installationToken string, body *map[string
 	request.Header.Set("User-Agent", config.GetUserAgent(productVersion))
 
 	// Do not log headers or bodies: they can contain credentials and bearer tokens.
-	log.Tracef("Holocron request: %s", request.Method)
+	log.Debugf("Holocron request: %s", request.Method)
 
 	response, err := client.Do(request)
 	if err != nil {
@@ -375,7 +375,7 @@ func (api *DefaultHolocron) doRequest(installationToken string, body *map[string
 	}
 	defer response.Body.Close()
 
-	log.Tracef("Holocron response: %s", response.Status)
+	log.Debugf("Holocron response status: %d", response.StatusCode)
 
 	data, err := io.ReadAll(response.Body)
 	if err != nil {

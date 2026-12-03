@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +12,43 @@ import (
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
 	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
+	log "github.com/sirupsen/logrus"
 )
+
+func TestLoginDoesNotLogBackendErrorOrCredentials(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Query string `json:"query"` }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if strings.Contains(body.Query, "RegisterDevice") {
+			_, _ = w.Write([]byte(`{"data":{"registerDevice":{"device":{"installationToken":"secret-token"}}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"errors":[{"message":"backend echoed secret-key"}]}`))
+	}))
+	defer server.Close()
+	t.Setenv("MBVPN_HOLOCRON_URL", server.URL)
+	var logs bytes.Buffer
+	logger := log.StandardLogger()
+	oldOutput, oldLevel := logger.Out, logger.Level
+	logger.SetOutput(&logs)
+	logger.SetLevel(log.DebugLevel)
+	defer func() { logger.SetOutput(oldOutput); logger.SetLevel(oldLevel) }()
+	dir := config.NewDirectoryProvider(t.TempDir())
+	manager := NewDefaultSessionManager(config.NewYamlConfigProvider(dir), remote.NewDefaultHolocron(config.NewConfigFileMachineIdProvider(dir)))
+	if err := manager.LoginWithKey("secret-key"); err == nil {
+		t.Fatal("expected activation failure")
+	}
+	for _, secret := range []string{"secret-key", "secret-token", "backend echoed"} {
+		if strings.Contains(logs.String(), secret) {
+			t.Errorf("logs contain %q: %s", secret, logs.String())
+		}
+	}
+	if !strings.Contains(logs.String(), "Holocron response status: 200") {
+		t.Errorf("missing debug HTTP status: %s", logs.String())
+	}
+}
 
 func TestValidateMBCodeFormat(t *testing.T) {
 	tests := []struct {
