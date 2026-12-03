@@ -1,0 +1,141 @@
+package cmd
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/malwarebytes/mbvpn-linux/pkg/config"
+)
+
+// TestCLIProcess runs the real entry point in a subprocess so exit codes and
+// output written directly to stdout or stderr can be tested.
+func TestCLIProcess(t *testing.T) {
+	if os.Getenv("MBVPN_TEST_CLI_PROCESS") != "1" {
+		return
+	}
+	for i, arg := range os.Args {
+		if arg == "--" {
+			os.Args = append([]string{"mbvpn"}, os.Args[i+1:]...)
+			Execute()
+			os.Exit(0)
+		}
+	}
+	t.Fatal("missing argument separator")
+}
+
+func TestCLIExecution(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        []string
+		exitCode    int
+		stdoutHas   []string
+		stderrHas   []string
+		stdoutLacks []string
+		stderrLacks []string
+	}{
+		{
+			name:        "root help",
+			args:        []string{"--help"},
+			stdoutHas:   []string{"USAGE", "COMMANDS", "mbvpn", "connect", "version", "completion", "--debug", "--trace"},
+			stdoutLacks: []string{"--version", "Generates manpages"},
+		},
+		{
+			name:      "subcommand help",
+			args:      []string{"connect", "--help"},
+			stdoutHas: []string{"USAGE", "mbvpn connect", "Server Specification Options"},
+		},
+		{
+			name:      "alias help",
+			args:      []string{"c", "--help"},
+			stdoutHas: []string{"mbvpn connect", "Server Specification Options"},
+		},
+		{
+			name:        "invalid flag",
+			args:        []string{"--not-a-flag"},
+			exitCode:    1,
+			stderrHas:   []string{"ERROR", "--not-a-flag"},
+			stderrLacks: []string{"USAGE"},
+		},
+		{
+			name:        "missing argument",
+			args:        []string{"connect"},
+			exitCode:    1,
+			stderrHas:   []string{"ERROR", "1 arg(s), received 0"},
+			stderrLacks: []string{"USAGE"},
+		},
+		{
+			name:      "conflicting login flags",
+			args:      []string{"login", "--code", "abc", "--key", "xyz"},
+			exitCode:  1,
+			stderrHas: []string{"ERROR", "code", "key"},
+		},
+		{
+			name:      "version command",
+			args:      []string{"version"},
+			stdoutHas: []string{"v" + config.Version + "\n"},
+		},
+		{
+			name:      "version flag remains unsupported",
+			args:      []string{"--version"},
+			exitCode:  1,
+			stderrHas: []string{"--version"},
+		},
+		{
+			name:      "completion",
+			args:      []string{"completion", "bash"},
+			stdoutHas: []string{"bash completion", "__mbvpn"},
+		},
+		{
+			name:      "manpage",
+			args:      []string{"man"},
+			stdoutHas: []string{".TH MBVPN 1", ".SH NAME"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"-test.run=^TestCLIProcess$", "--"}, tt.args...)
+			command := exec.Command(os.Args[0], args...)
+			command.Env = append(os.Environ(), "MBVPN_TEST_CLI_PROCESS=1", "NO_COLOR=1", "TERM=dumb")
+			var stdout, stderr bytes.Buffer
+			command.Stdout = &stdout
+			command.Stderr = &stderr
+			err := command.Run()
+			if tt.exitCode == 0 && err != nil {
+				t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr.String())
+			}
+			if tt.exitCode != 0 {
+				exitErr, ok := err.(*exec.ExitError)
+				if !ok || exitErr.ExitCode() != tt.exitCode {
+					t.Fatalf("expected exit code %d, got %v\nstderr: %s", tt.exitCode, err, stderr.String())
+				}
+			}
+			for _, stream := range []struct {
+				name  string
+				value string
+				has   []string
+				lacks []string
+			}{
+				{"stdout", stdout.String(), tt.stdoutHas, tt.stdoutLacks},
+				{"stderr", stderr.String(), tt.stderrHas, tt.stderrLacks},
+			} {
+				if strings.Contains(stream.value, "\x1b[") {
+					t.Errorf("%s contains ANSI escapes with NO_COLOR: %q", stream.name, stream.value)
+				}
+				for _, want := range stream.has {
+					if !strings.Contains(stream.value, want) {
+						t.Errorf("%s does not contain %q: %q", stream.name, want, stream.value)
+					}
+				}
+				for _, unwanted := range stream.lacks {
+					if strings.Contains(stream.value, unwanted) {
+						t.Errorf("%s unexpectedly contains %q: %q", stream.name, unwanted, stream.value)
+					}
+				}
+			}
+		})
+	}
+}
