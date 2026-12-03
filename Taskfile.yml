@@ -35,6 +35,7 @@ tasks:
         go build {{.GOFLAGS}}
         {{.LDFLAGS}}
         -o {{.DAEMON_BINARY_NAME}}
+        -tags=mbvpn_debug
         -gcflags="{{.DEBUG_GCFLAGS}}"
         ./cmd/mbvpnd
 
