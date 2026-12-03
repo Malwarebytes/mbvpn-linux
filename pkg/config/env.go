@@ -6,7 +6,6 @@ import (
 )
 
 var (
-	DebugFlag   bool
 	BuildEnv    = "production"
 	HolocronUrl = "https://holocron.mwbsys.com/graphql"
 
@@ -15,7 +14,7 @@ var (
 )
 
 func Debug() bool {
-	return DebugFlag || testing.Testing()
+	return debugBuild
 }
 
 func Verbose() bool {

@@ -22,23 +22,10 @@ var rootCmd = &cobra.Command{
 Manage your VPN connections, browse available servers, and control
 your privacy settings from the terminal. Requires a valid Malwarebytes license.`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
-		debug, _ := cmd.Flags().GetBool("debug")
-		trace, _ := cmd.Flags().GetBool("trace")
-
-		// Set log level based on flags
-		switch {
-		case trace:
-			fmt.Println("=== Running in trace mode ===")
-			log.SetLevel(log.TraceLevel)
-			config.DebugFlag = true // Trace mode implies debug mode
-		case debug:
-			fmt.Println("=== Running in debug mode ===")
+		if config.Debug() {
 			log.SetLevel(log.DebugLevel)
-			config.DebugFlag = true
-		default:
-			// Set default log level to info
+		} else {
 			log.SetLevel(log.InfoLevel)
-			config.DebugFlag = false
 		}
 
 		// Initialize error handler with current debug setting
@@ -65,9 +52,6 @@ func init() {
 	rootCmd.AddCommand(NewDisconnectCommand(client))
 	rootCmd.AddCommand(NewStatusCommand(client))
 	rootCmd.AddCommand(NewVersionCommand())
-
-	rootCmd.PersistentFlags().Bool("debug", false, "Run command in debug mode.")
-	rootCmd.PersistentFlags().Bool("trace", false, "Run command in trace mode with request/response metadata logging.")
 }
 
 // HandleError processes errors according to their type and debug mode
