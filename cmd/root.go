@@ -47,7 +47,7 @@ your privacy settings from the terminal. Requires a valid Malwarebytes license.`
 }
 
 func Execute() {
-	err := fang.Execute(context.Background(), rootCmd, fang.WithoutVersion())
+	err := fang.Execute(context.Background(), rootCmd, fang.WithoutVersion(), fang.WithColorSchemeFunc(brandColorScheme))
 	if err != nil {
 		os.Exit(1)
 	}
