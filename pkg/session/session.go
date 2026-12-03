@@ -8,7 +8,6 @@ import (
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
-	"github.com/malwarebytes/mbvpn-linux/pkg/output"
 	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
 )
 
@@ -60,46 +59,46 @@ func (sm *DefaultSessionManager) login(activate func(string) (*remote.DeviceModu
 		return errors.NewUserError("There is an active session on your device. Try logout command first if you want to re-login.", nil)
 	}
 
-	output.PrintMsg("Welcome to Malwarebytes VPN client!", output.MsgOutput)
-
 	// Register device
+	log.Debug("Registering device")
 	installationToken, err := sm.holocron.RegisterDevice()
 	if err != nil {
-		log.Errorf("Error registering the device: %v", err)
 		return errors.NewNetworkError("register device", err)
 	}
 
 	err = sm.cfgProvider.StoreInstallationToken(installationToken)
 	if err != nil {
-		log.Errorf("Error storing installation token: %v", err)
 		return errors.NewConfigError("store installation token", err)
 	}
 
 	// Activate device
+	log.Debug("Activating device")
 	m, err := activate(installationToken)
 	if err != nil {
-		sm.cfgProvider.DeleteConfig()
-		log.Errorf("Error activating the device: %v", err)
+		if cleanupErr := sm.cfgProvider.DeleteConfig(); cleanupErr != nil {
+			log.Warn("Failed to clean up session after activation failure")
+		}
 		return errors.NewNetworkError("activate device", err)
 	}
 
 	if m.Status != remote.DeviceStatusLicensed && m.Status != remote.DeviceStatusTrial {
-		_ = sm.cfgProvider.DeleteConfig()
+		if cleanupErr := sm.cfgProvider.DeleteConfig(); cleanupErr != nil {
+			log.Warn("Failed to clean up session after invalid license status")
+		}
 		err := fmt.Errorf("device status: %s", m.Status)
 		return errors.NewAuthError("check license status", err)
 	}
 
-	output.PrintMsg("Activated successfully!", output.MsgSuccess)
-	output.PrintMsg(fmt.Sprintf("License status: %s", m.Status), output.MsgSuccess)
 	return nil
 }
 
 func (sm *DefaultSessionManager) Logout() error {
 	installationToken, err := sm.cfgProvider.GetInstallationToken()
 	if err == nil {
+		log.Debug("Deactivating device")
 		_, deactivateErr := sm.holocron.DeactivateDevice(installationToken)
 		if deactivateErr != nil {
-			log.Errorf("Error deactivating device: %v", deactivateErr)
+			log.Warn("Backend device deactivation failed; the license seat may remain in use")
 			// Continue with logout even if deactivation fails
 		}
 	}
@@ -109,7 +108,6 @@ func (sm *DefaultSessionManager) Logout() error {
 		return errors.NewUserError("There is no active session on your device.", err)
 	}
 
-	output.PrintMsg("Logged out successfully!", output.MsgSuccess)
 	return nil
 }
 

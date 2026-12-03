@@ -247,11 +247,10 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 
 	ifaceName := sanitizeInterfaceName(server.Hostname)
 
-	output.PrintMsg(fmt.Sprintf("Connecting to %s...", ifaceName), output.MsgOutput)
-
 	keyData, err := vpn.cfgProvider.Get()
 	if err != nil || keyData.PrivateKey == "" || keyData.PublicKey == "" {
 		// Generate new keys if none exist or there was an error
+		log.Debug("Generating VPN keys")
 		publicKey, _, privateKey, keyErr := generateKeys()
 		if keyErr != nil {
 			return errors.NewVPNError("generate keys", keyErr)
@@ -268,12 +267,14 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 		}
 	}
 
+	log.Debug("Registering VPN public key")
 	ipAddrs, err := vpn.holocron.VpnRegisterPublicKey(installationToken, keyData.PublicKey)
 	if err != nil {
 		return errors.NewNetworkError("register public key", err)
 	}
 
 	// Never replace a pre-existing interface. It may belong to another user or service.
+	log.Debug("Creating WireGuard interface")
 	if err := vpn.wgManager.CreateInterface(ifaceName); err != nil {
 		return errors.NewVPNError("create interface", err)
 	}
@@ -285,6 +286,7 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 	}
 
 	// Configure WireGuard
+	log.Debug("Configuring WireGuard interface")
 	wgCfg := wireguard.DeviceConfig{
 		PrivateKey: keyData.PrivateKey,
 		Peers: []wireguard.PeerConfig{{
@@ -294,20 +296,22 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 		}},
 	}
 	if err := vpn.wgManager.Configure(ifaceName, wgCfg); err != nil {
-		vpn.wgManager.RemoveInterface(ifaceName) // Cleanup on failure
+		vpn.cleanupInterface(ifaceName)
 		return errors.NewVPNError("configure device", err)
 	}
 
 	// Assign addresses
+	log.Debug("Assigning interface addresses")
 	addrs := []string{ipAddrs.IpV4, ipAddrs.IpV6}
 	if err := vpn.wgManager.AssignAddresses(ifaceName, addrs); err != nil {
-		vpn.wgManager.RemoveInterface(ifaceName)
+		vpn.cleanupInterface(ifaceName)
 		return errors.NewVPNError("assign addresses", err)
 	}
 
 	// Bring interface up
+	log.Debug("Bringing interface up")
 	if err := vpn.wgManager.SetInterfaceUp(ifaceName); err != nil {
-		vpn.wgManager.RemoveInterface(ifaceName)
+		vpn.cleanupInterface(ifaceName)
 		return errors.NewVPNError("set interface up", err)
 	}
 
@@ -315,20 +319,26 @@ func (vpn *DefaultVpn) Connect(cfg string) error {
 	endpointIP := net.ParseIP(server.IPv4AddrIn)
 
 	// Add routes
+	log.Debug("Adding VPN routes")
 	if err := vpn.wgManager.AddRoutes(ifaceName, []string{"0.0.0.0/0", "::/0"}, endpointIP); err != nil {
-		vpn.wgManager.RemoveInterface(ifaceName)
+		vpn.cleanupInterface(ifaceName)
 		return errors.NewVPNError("add routes", err)
 	}
 	if err := vpn.connections.Save(connections.Connection{
 		InterfaceName: ifaceName, ServerName: strings.Split(server.Hostname, ".")[0],
 		DevicePublicKey: keyData.PublicKey, PeerPublicKey: server.PublicKey,
 	}); err != nil {
-		_ = vpn.wgManager.RemoveInterface(ifaceName)
+		vpn.cleanupInterface(ifaceName)
 		return errors.NewConfigError("save connection", err)
 	}
 
-	output.PrintMsg("Connected.", output.MsgSuccess)
 	return nil
+}
+
+func (vpn *DefaultVpn) cleanupInterface(name string) {
+	if err := vpn.wgManager.RemoveInterface(name); err != nil {
+		log.Warn("Failed to clean up WireGuard interface after connection failure")
+	}
 }
 
 // sanitizeInterfaceName converts a server hostname to a valid interface name
