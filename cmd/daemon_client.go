@@ -4,8 +4,10 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"net"
 	"os"
 	"strings"
+	"syscall"
 
 	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
@@ -137,24 +139,31 @@ func (daemonClient) Close() error { return nil }
 
 func (c daemonClient) call(method string, params any, result any) error {
 	err := c.client.Call(context.Background(), method, params, result)
-	var rpcErr *rpc.Error
-	if !stderrors.As(err, &rpcErr) {
-		return err
-	}
-	return c.mapError(rpcErr)
+	return c.mapError(err)
 }
 
-func (daemonClient) mapError(rpcErr *rpc.Error) error {
-	switch rpcErr.Code {
-	case "not_authenticated":
-		return errors.NewUserError(rpcErr.Message, errors.ErrUnauthorized)
-	case "not_authorized":
-		return errors.NewUserError(rpcErr.Message, errors.ErrPermissionDenied)
-	case "invalid_request":
-		return errors.NewUserError(rpcErr.Message, errors.ErrInvalidInput)
-	case "operation_failed":
-		return errors.NewUserError(rpcErr.Message, nil)
-	default:
-		return rpcErr
+func (daemonClient) mapError(err error) error {
+	var rpcErr *rpc.Error
+	if stderrors.As(err, &rpcErr) {
+		switch rpcErr.Code {
+		case "not_authenticated":
+			return errors.NewUserError("No active session. Run 'mbvpn login --code <MB-code>' first.", errors.ErrUnauthorized)
+		case "not_authorized":
+			return errors.NewUserError(rpcErr.Message, errors.ErrPermissionDenied)
+		case "invalid_request":
+			return errors.NewUserError(rpcErr.Message, errors.ErrInvalidInput)
+		case "operation_failed":
+			return errors.NewUserError(rpcErr.Message, nil)
+		}
 	}
+	var opErr *net.OpError
+	if stderrors.As(err, &opErr) && opErr.Op == "dial" && opErr.Net == "unix" {
+		switch {
+		case stderrors.Is(err, os.ErrPermission):
+			return errors.NewUserError("Permission denied accessing VPN daemon. Check mbvpn group membership and socket permissions.", err)
+		case stderrors.Is(err, os.ErrNotExist), stderrors.Is(err, syscall.ECONNREFUSED):
+			return errors.NewUserError("VPN daemon is unavailable. Check that mbvpnd.service is running.", err)
+		}
+	}
+	return err
 }

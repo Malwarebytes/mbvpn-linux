@@ -100,7 +100,7 @@ func TestCLIExecution(t *testing.T) {
 		name:      "daemon connection error",
 		args:      []string{"status"},
 		exitCode:  1,
-		stderrHas: []string{"connect to mbvpnd"},
+		stderrHas: []string{"VPN daemon is unavailable", "mbvpnd.service"},
 	}
 	if config.Debug() {
 		errorTest.stderrHas = append(errorTest.stderrHas, "Error details: connect to mbvpnd")
@@ -111,13 +111,18 @@ func TestCLIExecution(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			dir, err := os.MkdirTemp("", "mbvpn-")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.RemoveAll(dir) })
 			args := append([]string{"-test.run=^TestCLIProcess$", "--"}, tt.args...)
 			command := exec.Command(os.Args[0], args...)
-			command.Env = append(os.Environ(), "MBVPN_TEST_CLI_PROCESS=1", "NO_COLOR=1", "TERM=dumb", "MBVPN_SOCKET="+t.TempDir()+"/missing.sock")
+			command.Env = append(os.Environ(), "MBVPN_TEST_CLI_PROCESS=1", "NO_COLOR=1", "TERM=dumb", "MBVPN_SOCKET="+filepath.Join(dir, "missing.sock"))
 			var stdout, stderr bytes.Buffer
 			command.Stdout = &stdout
 			command.Stderr = &stderr
-			err := command.Run()
+			err = command.Run()
 			if tt.exitCode == 0 && err != nil {
 				t.Fatalf("unexpected error: %v\nstderr: %s", err, stderr.String())
 			}
