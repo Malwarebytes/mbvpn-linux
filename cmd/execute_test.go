@@ -32,25 +32,6 @@ func TestCLIProcess(t *testing.T) {
 	t.Fatal("missing argument separator")
 }
 
-func TestCLIThemeExecution(t *testing.T) {
-	command := exec.Command(os.Args[0], "-test.run=^TestCLIProcess$", "--", "--help")
-	for _, env := range os.Environ() {
-		if !strings.HasPrefix(env, "NO_COLOR=") && !strings.HasPrefix(env, "TERM=") &&
-			!strings.HasPrefix(env, "CLICOLOR_FORCE=") && !strings.HasPrefix(env, "COLORTERM=") {
-			command.Env = append(command.Env, env)
-		}
-	}
-	command.Env = append(command.Env, "MBVPN_TEST_CLI_PROCESS=1", "CLICOLOR_FORCE=1", "TERM=xterm-256color", "COLORTERM=truecolor")
-	output, err := command.CombinedOutput()
-	if err != nil {
-		t.Fatalf("unexpected error: %v\noutput: %s", err, output)
-	}
-	if !strings.Contains(string(output), "38;2;0;89;255") &&
-		!strings.Contains(string(output), "38;2;107;174;255") {
-		t.Errorf("Fang help is missing the branded blue: %q", output)
-	}
-}
-
 func TestCLIExecution(t *testing.T) {
 	type testCase struct {
 		name        string
@@ -65,13 +46,13 @@ func TestCLIExecution(t *testing.T) {
 		{
 			name:        "root help",
 			args:        []string{"--help"},
-			stdoutHas:   []string{"USAGE", "COMMANDS", "mbvpn", "connect", "version", "completion"},
+			stdoutHas:   []string{"Usage:", "Available Commands:", "mbvpn", "connect", "version", "completion"},
 			stdoutLacks: []string{"--version", "Generates manpages"},
 		},
 		{
 			name:      "subcommand help",
 			args:      []string{"connect", "--help"},
-			stdoutHas: []string{"USAGE", "mbvpn connect", "Server Specification Options"},
+			stdoutHas: []string{"Usage:", "mbvpn connect", "Server Specification Options"},
 		},
 		{
 			name:      "alias help",
@@ -82,21 +63,21 @@ func TestCLIExecution(t *testing.T) {
 			name:        "invalid flag",
 			args:        []string{"--not-a-flag"},
 			exitCode:    1,
-			stderrHas:   []string{"ERROR", "--not-a-flag"},
-			stderrLacks: []string{"USAGE"},
+			stderrHas:   []string{"Error:", "--not-a-flag"},
+			stderrLacks: []string{"Usage:"},
 		},
 		{
 			name:        "missing argument",
 			args:        []string{"connect"},
 			exitCode:    1,
-			stderrHas:   []string{"ERROR", "1 arg(s), received 0"},
-			stderrLacks: []string{"USAGE"},
+			stderrHas:   []string{"Error:", "1 arg(s), received 0"},
+			stderrLacks: []string{"Usage:"},
 		},
 		{
 			name:      "conflicting login flags",
 			args:      []string{"login", "--code", "abc", "--key", "xyz"},
 			exitCode:  1,
-			stderrHas: []string{"ERROR", "code", "key"},
+			stderrHas: []string{"Error:", "code", "key"},
 		},
 		{
 			name:      "version command",
@@ -113,11 +94,6 @@ func TestCLIExecution(t *testing.T) {
 			name:      "completion",
 			args:      []string{"completion", "bash"},
 			stdoutHas: []string{"bash completion", "__mbvpn"},
-		},
-		{
-			name:      "manpage",
-			args:      []string{"man"},
-			stdoutHas: []string{".TH MBVPN 1", ".SH NAME"},
 		},
 	}
 	errorTest := testCase{
