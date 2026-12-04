@@ -91,9 +91,18 @@ End your session and free up the license seat:
 
 ### Login, logout and license issues
 
-The `mbvpn logout` command deactivates your device (makes the license seat free) and removes local data for the current session. If you still face issues, delete the following files:
-- `~/.config/mbvpn/config.yml`
-- `~/.config/mbvpn/machine-id`
+The `mbvpn logout` command attempts to deactivate your device and removes local
+session data. If backend deactivation fails, the license seat may remain in use;
+check the daemon logs with `journalctl -u mbvpnd.service`.
+
+Session data is owned by the daemon under `/var/lib/mbvpn/users/<uid>/`, not in
+the user's home directory. Use `mbvpn logout` rather than deleting it manually.
+
+### Daemon unavailable
+
+Check `systemctl status mbvpnd.service` and the daemon logs. If access is denied,
+check that your user belongs to the `mbvpn` group and log out and back in after
+being added to it.
 
 ### Cannot disconnect, lost internet access
 
