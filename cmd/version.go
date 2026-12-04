@@ -12,6 +12,7 @@ func NewVersionCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Display version information",
+		Args:  cobra.NoArgs,
 		Long:  `Display the application version.`,
 		Run: func(cmd *cobra.Command, args []string) {
 			fmt.Printf("v%s\n", config.Version)

@@ -9,6 +9,7 @@ func NewLogoutCommand(sm session.SessionManager) *cobra.Command {
 	return &cobra.Command{
 		Use:   "logout",
 		Short: "Logout this device.",
+		Args:  cobra.NoArgs,
 		Long:  `Deactivates this device seat and cleans local configuration.`,
 		Run: func(cmd *cobra.Command, args []string) {
 			err := sm.Logout()

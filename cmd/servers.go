@@ -11,6 +11,7 @@ func NewServersCommand(sm session.SessionManager, vpn vpn.Vpn) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "servers",
 		Short: "List all available VPN servers",
+		Args:  cobra.NoArgs,
 		Long: `Displays a comprehensive list of all available VPN servers with their
 locations, names, and connection details. Requires an active session.`,
 		Run: func(cmd *cobra.Command, args []string) {

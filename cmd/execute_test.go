@@ -74,6 +74,20 @@ func TestCLIExecution(t *testing.T) {
 			stderrLacks: []string{"Usage:"},
 		},
 		{
+			name:        "too many connect arguments",
+			args:        []string{"connect", "one", "two"},
+			exitCode:    1,
+			stderrHas:   []string{"Error:", "received 2"},
+			stderrLacks: []string{"VPN daemon"},
+		},
+		{
+			name:        "too many disconnect arguments",
+			args:        []string{"disconnect", "one", "two"},
+			exitCode:    1,
+			stderrHas:   []string{"Error:", "received 2"},
+			stderrLacks: []string{"VPN daemon"},
+		},
+		{
 			name:      "conflicting login flags",
 			args:      []string{"login", "--code", "abc", "--key", "xyz"},
 			exitCode:  1,
@@ -95,6 +109,15 @@ func TestCLIExecution(t *testing.T) {
 			args:      []string{"completion", "bash"},
 			stdoutHas: []string{"bash completion", "__mbvpn"},
 		},
+	}
+	for _, command := range []string{"login", "logout", "servers", "countries", "cities", "status", "version"} {
+		tests = append(tests, testCase{
+			name:        command + " rejects positional arguments",
+			args:        []string{command, "extra"},
+			exitCode:    1,
+			stderrHas:   []string{"Error:", "extra"},
+			stderrLacks: []string{"VPN daemon"},
+		})
 	}
 	errorTest := testCase{
 		name:      "daemon connection error",

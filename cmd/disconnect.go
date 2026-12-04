@@ -10,6 +10,7 @@ func NewDisconnectCommand(vpn vpn.Vpn) *cobra.Command {
 		Use:     "disconnect",
 		Aliases: []string{"d"},
 		Short:   "Stops the VPN connection.",
+		Args:    cobra.MaximumNArgs(1),
 		Long:    `Stops the VPN connection.`,
 		Run: func(cmd *cobra.Command, args []string) {
 			server := ""
