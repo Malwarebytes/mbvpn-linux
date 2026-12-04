@@ -9,7 +9,7 @@ import (
 
 func NewConnectCommand(sm session.SessionManager, vpn vpn.Vpn) *cobra.Command {
 	return &cobra.Command{
-		Use:     "connect",
+		Use:     "connect <server>",
 		Aliases: []string{"c"},
 		Short:   "Connect to a VPN server",
 		Long: `Establishes a VPN connection to the specified server using WireGuard.

@@ -18,8 +18,12 @@ func TestNewLoginCommand(t *testing.T) {
 		t.Errorf("Expected Short to be 'Activates this device with your Malwarebytes license.', got '%s'", cmd.Short)
 	}
 
-	expectedLong := `Uses provided credentials to perform activation for this device.
-   The command claims available seat of your Malwarebytes license.`
+	expectedLong := `Activates this device and claims an available seat of your Malwarebytes license.
+
+Example:
+  mbvpn login --code MB-XXXXXX
+
+Credentials entered on the command line may be visible in shell history and process listings.`
 	if cmd.Long != expectedLong {
 		t.Errorf("Expected Long to be '%s', got '%s'", expectedLong, cmd.Long)
 	}

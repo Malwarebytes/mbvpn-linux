@@ -10,8 +10,8 @@ func TestNewConnectCommand(t *testing.T) {
 
 	cmd := NewConnectCommand(sm, vpn)
 
-	if cmd.Use != "connect" {
-		t.Errorf("Expected Use to be 'connect', got '%s'", cmd.Use)
+	if cmd.Use != "connect <server>" {
+		t.Errorf("Expected Use to be 'connect <server>', got '%s'", cmd.Use)
 	}
 
 	if len(cmd.Aliases) != 1 || cmd.Aliases[0] != "c" {

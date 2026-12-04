@@ -38,7 +38,7 @@ func TestRootCommandSubcommands(t *testing.T) {
 	for _, expectedCmd := range expectedCommands {
 		found := false
 		for _, cmd := range rootCmd.Commands() {
-			if cmd.Use == expectedCmd {
+			if cmd.Name() == expectedCmd {
 				found = true
 				break
 			}
