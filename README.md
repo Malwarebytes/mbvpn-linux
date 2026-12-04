@@ -103,4 +103,6 @@ WireGuard interfaces.
 
 ---
 
+For development and testing instructions, see the [contributor guide](https://github.com/Malwarebytes/mbvpn-linux/blob/trunk/CONTRIBUTING.md).
+
 This repository is provided as-is and isn't bound to Malwarebytes' SLA.
