@@ -52,7 +52,13 @@ func TestCLIExecution(t *testing.T) {
 		{
 			name:      "subcommand help",
 			args:      []string{"connect", "--help"},
-			stdoutHas: []string{"Usage:", "mbvpn connect", "Server Specification Options"},
+			stdoutHas: []string{"Usage:", "mbvpn connect <server>", "Server Specification Options"},
+		},
+		{
+			name:        "login help",
+			args:        []string{"login", "--help"},
+			stdoutHas:   []string{"mbvpn login --code MB-XXXXXX", "shell history and process listings"},
+			stdoutLacks: []string{"--key"},
 		},
 		{
 			name:      "alias help",

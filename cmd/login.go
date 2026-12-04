@@ -10,8 +10,12 @@ func NewLoginCommand(sm session.SessionManager) *cobra.Command {
 		Use:   "login",
 		Short: "Activates this device with your Malwarebytes license.",
 		Args:  cobra.NoArgs,
-		Long: `Uses provided credentials to perform activation for this device.
-   The command claims available seat of your Malwarebytes license.`,
+		Long: `Activates this device and claims an available seat of your Malwarebytes license.
+
+Example:
+  mbvpn login --code MB-XXXXXX
+
+Credentials entered on the command line may be visible in shell history and process listings.`,
 		Run: func(cmd *cobra.Command, args []string) {
 			var err error
 			if cmd.Flags().Changed("key") {
@@ -26,7 +30,8 @@ func NewLoginCommand(sm session.SessionManager) *cobra.Command {
 	}
 
 	cmd.Flags().StringP("code", "c", "", "MB-code.")
-	cmd.Flags().String("key", "", "License key (may be visible in shell history and process listings).")
+	cmd.Flags().String("key", "", "")
+	cmd.Flags().MarkHidden("key")
 	cmd.MarkFlagsOneRequired("code", "key")
 	cmd.MarkFlagsMutuallyExclusive("code", "key")
 
