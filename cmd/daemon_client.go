@@ -143,8 +143,7 @@ func (c daemonClient) call(method string, params any, result any) error {
 }
 
 func (daemonClient) mapError(err error) error {
-	var rpcErr *rpc.Error
-	if stderrors.As(err, &rpcErr) {
+	if rpcErr, ok := stderrors.AsType[*rpc.Error](err); ok {
 		switch rpcErr.Code {
 		case "not_authenticated":
 			return errors.NewUserError("No active session. Run 'mbvpn login --code <MB-code>' first.", errors.ErrUnauthorized)
