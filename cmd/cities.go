@@ -11,6 +11,7 @@ func NewCitiesCommand(sm session.SessionManager, vpn vpn.Vpn) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "cities",
 		Short: "List available cities with VPN servers",
+		Args:  cobra.NoArgs,
 		Long: `Displays a list of cities where VPN servers are located.
 Provides more specific geographic options than countries. Requires an active session.`,
 		Run: func(cmd *cobra.Command, args []string) {
