@@ -1,11 +1,9 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 	"os"
 
-	"charm.land/fang/v2"
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
 	log "github.com/sirupsen/logrus"
@@ -16,8 +14,9 @@ import (
 var ErrorHandler *errors.Handler
 
 var rootCmd = &cobra.Command{
-	Use:   "mbvpn",
-	Short: "Malwarebytes VPN command-line client",
+	Use:          "mbvpn",
+	Short:        "Malwarebytes VPN command-line client",
+	SilenceUsage: true,
 	Long: `MBVPN is a command-line VPN client for Malwarebytes VPN service.
 Manage your VPN connections, browse available servers, and control
 your privacy settings from the terminal. Requires a valid Malwarebytes license.`,
@@ -34,8 +33,7 @@ your privacy settings from the terminal. Requires a valid Malwarebytes license.`
 }
 
 func Execute() {
-	err := fang.Execute(context.Background(), rootCmd, fang.WithoutVersion(), fang.WithColorSchemeFunc(brandColorScheme))
-	if err != nil {
+	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
 	}
 }
