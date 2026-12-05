@@ -30,7 +30,7 @@ func TestStatusSessionState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := result.(map[string]any)["logged_in"]; got != want {
+		if got := result.(statusResult).LoggedIn; got != want {
 			t.Fatalf("logged_in = %v, want %t", got, want)
 		}
 	}

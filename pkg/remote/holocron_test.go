@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	log "github.com/sirupsen/logrus"
@@ -92,6 +93,57 @@ func setupMockServer(response string) (*httptest.Server, *DefaultHolocron) {
 	return mockServer, api
 }
 
+func TestGetVpnNetworkDetailsValidation(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string
+		status     int
+		wantErr    bool
+		wantVPN    bool
+	}{
+		{"enabled", `{"data":{"vpnNetworkDetails":{"ip":"203.0.113.1","vpnEnabled":true}}}`, http.StatusOK, false, true},
+		{"disabled", `{"data":{"vpnNetworkDetails":{"ip":"203.0.113.1","vpnEnabled":false}}}`, http.StatusOK, false, false},
+		{"missing flag", `{"data":{"vpnNetworkDetails":{"ip":"203.0.113.1"}}}`, http.StatusOK, true, false},
+		{"null flag", `{"data":{"vpnNetworkDetails":{"ip":"203.0.113.1","vpnEnabled":null}}}`, http.StatusOK, true, false},
+		{"missing ip", `{"data":{"vpnNetworkDetails":{"vpnEnabled":true}}}`, http.StatusOK, true, false},
+		{"invalid ip", `{"data":{"vpnNetworkDetails":{"ip":"bad","vpnEnabled":true}}}`, http.StatusOK, true, false},
+		{"missing details", `{"data":{}}`, http.StatusOK, true, false},
+		{"invalid json", `{`, http.StatusOK, true, false},
+		{"http error", `{"data":{"vpnNetworkDetails":{"ip":"203.0.113.1","vpnEnabled":true}}}`, http.StatusServiceUnavailable, true, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer server.Close()
+			api := NewMockHolocron(server.URL, &MockMachineIdProvider{})
+			details, err := api.GetVpnNetworkDetails()
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("GetVpnNetworkDetails() = %v, %v", details, err)
+			}
+			if err == nil && (details == nil || details.VpnEnabled != tt.wantVPN) {
+				t.Fatalf("unexpected details: %+v", details)
+			}
+		})
+	}
+}
+
+func TestGetVpnNetworkDetailsTimeout(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+	originalClient := client
+	client = &http.Client{Timeout: 30 * time.Millisecond}
+	defer func() { client = originalClient }()
+	api := NewMockHolocron(server.URL, &MockMachineIdProvider{})
+	if details, err := api.GetVpnNetworkDetails(); err == nil {
+		t.Fatalf("expected timeout, got %+v", details)
+	}
+}
+
 func TestNewDefaultHolocron(t *testing.T) {
 	mIdProvider := &MockMachineIdProvider{}
 	holocron := NewDefaultHolocron(mIdProvider)
@@ -168,13 +220,13 @@ func TestApiSuccessCases(t *testing.T) {
 		},
 		{
 			name:     "GetVpnNetworkDetails",
-			response: `{"data": {"vpnNetworkDetails": {"ip": "mock-ip", "vpnEnabled": true, "geo": {"country": "mock-country", "city": "mock-city", "latitude": 1.23, "longitude": 4.56}}}}`,
+			response: `{"data": {"vpnNetworkDetails": {"ip": "203.0.113.1", "vpnEnabled": true, "geo": {"country": "mock-country", "city": "mock-city", "latitude": 1.23, "longitude": 4.56}}}}`,
 			testFunc: func(api *DefaultHolocron) (any, error) {
 				return api.GetVpnNetworkDetails()
 			},
 			validate: func(t *testing.T, result any) {
 				details := result.(*VpnNetworkDetails)
-				assert.Equal(t, "mock-ip", details.Ip)
+				assert.Equal(t, "203.0.113.1", details.Ip)
 				assert.True(t, details.VpnEnabled)
 				assert.Equal(t, "mock-country", details.Geo.Country)
 				assert.Equal(t, "mock-city", details.Geo.City)
