@@ -9,12 +9,131 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
+	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	log "github.com/sirupsen/logrus"
 )
+
+func TestStatusSessionState(t *testing.T) {
+	svc := Service{Paths: Paths{StateDir: t.TempDir()}}
+	dir := config.NewDirectoryProvider(svc.Paths.UserConfigDir(42))
+	path, _ := dir.GetConfigFile()
+	check := func(want bool) {
+		t.Helper()
+		result, err := svc.status(42)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := result.(map[string]any)["logged_in"]; got != want {
+			t.Fatalf("logged_in = %v, want %t", got, want)
+		}
+	}
+	check(false)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("status created a session config: %v", err)
+	}
+	if err := config.NewYamlConfigProvider(dir).StoreInstallationToken("token"); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if err := os.WriteFile(path, []byte("[invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.status(42); err == nil {
+		t.Fatal("corrupt session should not be reported as logged out")
+	}
+}
+
+func TestLogoutReportsBackendFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"errors":[{"message":"sensitive backend details"}]}`))
+	}))
+	defer server.Close()
+	t.Setenv("MBVPN_HOLOCRON_URL", server.URL)
+	svc := Service{Paths: Paths{StateDir: t.TempDir()}}
+	dir := config.NewDirectoryProvider(svc.Paths.UserConfigDir(0))
+	if err := config.NewYamlConfigProvider(dir).StoreInstallationToken("token"); err != nil {
+		t.Fatal(err)
+	}
+	result, rpcErr := svc.Handle(context.Background(), rpc.Caller{UID: 0}, rpc.Request{Method: "logout"})
+	if rpcErr != nil {
+		t.Fatal(rpcErr)
+	}
+	if got := result.(map[string]any)["deactivation_unconfirmed"]; got != true {
+		t.Fatalf("expected deactivation warning, got %v", result)
+	}
+	path, _ := dir.GetConfigFile()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("local session not removed: %v", err)
+	}
+}
+
+func TestQueuedLoginCancellation(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var body struct {
+			Query string `json:"query"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		if strings.Contains(body.Query, "RegisterDevice") {
+			_, _ = w.Write([]byte(`{"data":{"registerDevice":{"device":{"installationToken":"token"}}}}`))
+		} else {
+			_, _ = w.Write([]byte(`{"data":{"activateDevice":{"deviceModules":{"privacy":{"status":"licensed"}}}}}`))
+		}
+	}))
+	defer server.Close()
+	t.Setenv("MBVPN_HOLOCRON_URL", server.URL)
+
+	for _, params := range []string{`{"code":"ABC123"}`, `{"key":"test-key"}`} {
+		t.Run(params, func(t *testing.T) {
+			svc := Service{Paths: Paths{StateDir: t.TempDir()}}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			started := make(chan struct{})
+			done := make(chan *rpc.Error, 1)
+			svc.mu.Lock()
+			go func() {
+				close(started)
+				_, err := svc.Handle(ctx, rpc.Caller{UID: 0}, rpc.Request{Method: "login", Params: json.RawMessage(params)})
+				done <- err
+			}()
+			<-started
+			select {
+			case err := <-done:
+				svc.mu.Unlock()
+				t.Fatalf("login did not wait for the mutex: %v", err)
+			case <-time.After(20 * time.Millisecond):
+			}
+			cancel()
+			svc.mu.Unlock()
+			select {
+			case err := <-done:
+				if err == nil || err.Code != "request_cancelled" {
+					t.Fatalf("expected request_cancelled, got %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("canceled login did not finish")
+			}
+			if got := requests.Load(); got != 0 {
+				t.Fatalf("canceled login made %d backend requests", got)
+			}
+			path, _ := config.NewDirectoryProvider(svc.Paths.UserConfigDir(0)).GetConfigFile()
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("canceled login created session data: %v", err)
+			}
+		})
+	}
+}
 
 func TestLoginLogging(t *testing.T) {
 	for _, fail := range []bool{false, true} {

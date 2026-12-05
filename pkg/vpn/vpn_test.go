@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
@@ -23,6 +24,44 @@ type connectWireGuard struct {
 	wireguard.Manager
 	configured   wireguard.DeviceConfig
 	configureErr error
+}
+
+type disconnectWireGuard struct {
+	wireguard.Manager
+	device  *wireguard.Device
+	removed bool
+}
+
+func (m *disconnectWireGuard) GetDevice(string) (*wireguard.Device, error) { return m.device, nil }
+func (m *disconnectWireGuard) RemoveInterface(string) error {
+	m.removed = true
+	return nil
+}
+
+func TestDisconnectWithResult(t *testing.T) {
+	for _, tt := range []struct {
+		name, selector string
+		device         *wireguard.Device
+		want, wantErr  bool
+	}{
+		{"active", "", &wireguard.Device{PublicKey: "device", Peers: []wireguard.Peer{{PublicKey: "peer"}}}, true, false},
+		{"no match", "other", &wireguard.Device{PublicKey: "device", Peers: []wireguard.Peer{{PublicKey: "peer"}}}, false, false},
+		{"stale", "", nil, false, false},
+		{"unverified", "", &wireguard.Device{PublicKey: "other"}, false, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := connections.NewStore(config.NewDirectoryProvider(t.TempDir()))
+			if err := store.Save(connections.Connection{InterfaceName: "wg0", ServerName: "server", DevicePublicKey: "device", PeerPublicKey: "peer"}); err != nil {
+				t.Fatal(err)
+			}
+			wg := &disconnectWireGuard{device: tt.device}
+			vpn := &DefaultVpn{connections: store, wgManager: wg}
+			got, err := vpn.DisconnectWithResult(tt.selector)
+			if got != tt.want || (err != nil) != tt.wantErr || wg.removed != tt.want {
+				t.Fatalf("DisconnectWithResult() = %t, %v; removed = %t", got, err, wg.removed)
+			}
+		})
+	}
 }
 
 func (*connectWireGuard) CreateInterface(string) error { return nil }
@@ -82,6 +121,23 @@ func TestConnectWithDetails(t *testing.T) {
 				t.Fatalf("reported city does not match server: %+v", selected)
 			}
 		})
+	}
+}
+
+func TestConnectUnknownSelectorSuggestsLocations(t *testing.T) {
+	dir := config.NewDirectoryProvider(t.TempDir())
+	cfg := config.NewYamlConfigProvider(dir)
+	if err := cfg.StoreInstallationToken("token"); err != nil {
+		t.Fatal(err)
+	}
+	storage := servers.NewDefaultServerStorage(dir)
+	if err := storage.Save(&remote.VpnLocations{}); err != nil {
+		t.Fatal(err)
+	}
+	vpn := &DefaultVpn{cfgProvider: cfg, serverStorage: storage}
+	_, err := vpn.ConnectWithDetails("missing")
+	if err == nil || !strings.Contains(err.Error(), `No server or location matches "missing"`) || !strings.Contains(err.Error(), "mbvpn servers") || !strings.Contains(err.Error(), "mbvpn cities") || !strings.Contains(err.Error(), "mbvpn countries") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
 

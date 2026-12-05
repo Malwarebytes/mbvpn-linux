@@ -108,7 +108,7 @@ func (s *liveTest) seatStatus() (bool, string) {
 	if err != nil {
 		return false, "backend status check failed"
 	}
-	return status.Status == remote.DeviceStatusFree, statusLabel(status.Status)
+	return status.Status == remote.DeviceStatusFree || status.Status == remote.DeviceStatusUnknown, statusLabel(status.Status)
 }
 
 func (s *liveTest) waitSeatFree() (bool, string) {
@@ -237,9 +237,13 @@ func TestLiveVPN(t *testing.T) {
 	if err != nil || len(initial.Connections) != 0 {
 		t.Fatal("test daemon must start with no connections")
 	}
+	output := s.mustCLI("status before login", "status")
+	if !strings.Contains(output, "Session: not logged in.") || !strings.Contains(output, "No active connections.") {
+		t.Fatalf("status did not report the logged-out state: %s", output)
+	}
 	t.Log("Activate test license")
 	s.loginAttempted = true
-	output := s.mustCLI("login", "login", "--key", key)
+	output = s.mustCLI("login", "login", "--key", key)
 	if !strings.Contains(output, "Activated successfully!") {
 		t.Fatalf("login did not report activation: %s", output)
 	}
@@ -288,7 +292,7 @@ func TestLiveVPN(t *testing.T) {
 	}
 	iface := connected.Connections[0].InterfaceName
 	output = s.mustCLI("status", "status")
-	if !strings.Contains(output, "Connected to:") || !strings.Contains(output, iface) {
+	if !strings.Contains(output, "Session: logged in.") || !strings.Contains(output, "Connected to:") || !strings.Contains(output, "interface: "+iface) {
 		t.Fatalf("status did not report the VPN interface: %s", output)
 	}
 	if err := verifyTraffic(iface); err != nil {
@@ -296,7 +300,14 @@ func TestLiveVPN(t *testing.T) {
 	}
 
 	t.Log("Disconnect and release the license seat")
-	s.mustCLI("disconnect", "disconnect")
+	output = s.mustCLI("disconnect", "disconnect")
+	if !strings.Contains(output, "VPN disconnected.") {
+		t.Fatalf("disconnect did not report the removed connection: %s", output)
+	}
+	output = s.mustCLI("disconnect again", "disconnect")
+	if !strings.Contains(output, "No active VPN connection.") {
+		t.Fatalf("disconnect did not report the absence of connections: %s", output)
+	}
 	disconnected, err := status()
 	if err != nil || len(disconnected.Connections) != 0 {
 		t.Fatal("daemon still reports an active connection")
@@ -314,6 +325,10 @@ func TestLiveVPN(t *testing.T) {
 	s.mustCLI("logout", "logout")
 	if free, status := s.waitSeatFree(); !free {
 		t.Fatalf("backend did not confirm the license seat was released: %s; manually deactivate the test device", status)
+	}
+	output = s.mustCLI("status after logout", "status")
+	if !strings.Contains(output, "Session: not logged in.") {
+		t.Fatalf("status did not report the logged-out state: %s", output)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

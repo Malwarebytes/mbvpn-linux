@@ -247,7 +247,7 @@ func (vpn *DefaultVpn) ConnectWithDetails(cfg string) (*servers.Selection, error
 	}
 	selected := servers.Select(locations, cfg)
 	if selected == nil {
-		return nil, errors.NewUserError(fmt.Sprintf("Server %s not found", cfg), errors.ErrNotFound)
+		return nil, errors.NewUserError(fmt.Sprintf("No server or location matches %q. Run 'mbvpn servers', 'mbvpn cities', or 'mbvpn countries' to see available choices.", cfg), errors.ErrNotFound)
 	}
 	server := selected.Server
 
@@ -372,17 +372,23 @@ func sanitizeInterfaceName(hostname string) string {
 }
 
 func (vpn *DefaultVpn) Disconnect(cfg string) error {
+	_, err := vpn.DisconnectWithResult(cfg)
+	return err
+}
+
+func (vpn *DefaultVpn) DisconnectWithResult(cfg string) (bool, error) {
 	tracked, err := vpn.connections.List()
 	if err != nil {
-		return errors.NewConfigError("list connections", err)
+		return false, errors.NewConfigError("list connections", err)
 	}
+	disconnected := false
 	for _, connection := range tracked {
 		if !matchesConnection(cfg, connection) {
 			continue
 		}
 		device, err := vpn.wgManager.GetDevice(connection.InterfaceName)
 		if err != nil {
-			return errors.NewVPNError("inspect connection", err)
+			return false, errors.NewVPNError("inspect connection", err)
 		}
 		if device == nil {
 			_ = vpn.connections.Delete(connection.InterfaceName)
@@ -395,16 +401,17 @@ func (vpn *DefaultVpn) Disconnect(cfg string) error {
 			}
 		}
 		if device.PublicKey != connection.DevicePublicKey || !peerMatches {
-			return errors.NewUserError("refusing to disconnect an unverified interface", errors.ErrUnauthorized)
+			return false, errors.NewUserError("refusing to disconnect an unverified interface", errors.ErrUnauthorized)
 		}
 		if err := vpn.wgManager.RemoveInterface(connection.InterfaceName); err != nil {
-			return errors.NewVPNError("disconnect", err)
+			return false, errors.NewVPNError("disconnect", err)
 		}
+		disconnected = true
 		if err := vpn.connections.Delete(connection.InterfaceName); err != nil {
-			return errors.NewConfigError("delete connection", err)
+			return false, errors.NewConfigError("delete connection", err)
 		}
 	}
-	return nil
+	return disconnected, nil
 }
 
 func (vpn *DefaultVpn) Status() error {

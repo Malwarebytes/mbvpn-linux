@@ -1,6 +1,7 @@
 package session
 
 import (
+	stderrors "errors"
 	"fmt"
 	"strings"
 
@@ -17,6 +18,9 @@ type SessionManager interface {
 	Logout() error
 	Active() bool
 }
+
+// ErrDeactivationUnconfirmed means local logout succeeded but the remote seat may remain in use.
+var ErrDeactivationUnconfirmed = stderrors.New("backend device deactivation could not be confirmed")
 
 type DefaultSessionManager struct {
 	cfgProvider config.ConfigProvider
@@ -94,18 +98,26 @@ func (sm *DefaultSessionManager) login(activate func(string) (*remote.DeviceModu
 
 func (sm *DefaultSessionManager) Logout() error {
 	installationToken, err := sm.cfgProvider.GetInstallationToken()
-	if err == nil {
+	unconfirmed := err != nil
+	if err == nil && installationToken != "" {
 		log.Debug("Deactivating device")
 		_, deactivateErr := sm.holocron.DeactivateDevice(installationToken)
 		if deactivateErr != nil {
 			log.Warn("Backend device deactivation failed; the license seat may remain in use")
-			// Continue with logout even if deactivation fails
+			unconfirmed = true
 		}
 	}
 
 	err = sm.cfgProvider.DeleteConfig()
 	if err != nil {
-		return errors.NewUserError("There is no active session on your device.", err)
+		message := "Could not remove local session data."
+		if unconfirmed {
+			message += " Backend deactivation could not be confirmed; the license seat may still be in use."
+		}
+		return errors.NewUserError(message, err)
+	}
+	if unconfirmed {
+		return ErrDeactivationUnconfirmed
 	}
 
 	return nil

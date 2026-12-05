@@ -3,6 +3,8 @@ package session
 import (
 	"bytes"
 	"encoding/json"
+	stderrors "errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +16,53 @@ import (
 	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
 	log "github.com/sirupsen/logrus"
 )
+
+type logoutHolocron struct {
+	remote.Holocron
+	err error
+}
+
+type failingLogoutConfig struct{ config.ConfigProvider }
+
+func (failingLogoutConfig) GetInstallationToken() (string, error) { return "token", nil }
+func (failingLogoutConfig) DeleteConfig() error                   { return stderrors.New("delete failed") }
+
+func (h logoutHolocron) DeactivateDevice(string) (*remote.DeviceModule, error) {
+	return nil, h.err
+}
+
+func TestLogoutReportsDeactivationFailureAfterRemovingSession(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprintf("failure=%t", fail), func(t *testing.T) {
+			dir := config.NewDirectoryProvider(t.TempDir())
+			cfg := config.NewYamlConfigProvider(dir)
+			if err := cfg.StoreInstallationToken("token"); err != nil {
+				t.Fatal(err)
+			}
+			var backendErr error
+			if fail {
+				backendErr = stderrors.New("backend failed")
+			}
+			manager := NewDefaultSessionManager(cfg, logoutHolocron{err: backendErr})
+			err := manager.Logout()
+			if stderrors.Is(err, ErrDeactivationUnconfirmed) != fail || (!fail && err != nil) {
+				t.Fatalf("Logout() = %v", err)
+			}
+			path, _ := dir.GetConfigFile()
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("local session was not removed: %v", err)
+			}
+		})
+	}
+}
+
+func TestLogoutReportsBothCleanupFailures(t *testing.T) {
+	manager := NewDefaultSessionManager(failingLogoutConfig{}, logoutHolocron{err: stderrors.New("backend failed")})
+	err := manager.Logout()
+	if err == nil || !strings.Contains(err.Error(), "Could not remove local session data") || !strings.Contains(err.Error(), "license seat may still be in use") || stderrors.Is(err, ErrDeactivationUnconfirmed) {
+		t.Fatalf("unexpected logout error: %v", err)
+	}
+}
 
 func TestLoginDoesNotLogBackendErrorOrCredentials(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
