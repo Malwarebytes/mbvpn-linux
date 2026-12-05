@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"fmt"
+
 	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
 	"github.com/malwarebytes/mbvpn-linux/pkg/session"
 	"github.com/malwarebytes/mbvpn-linux/pkg/vpn"
@@ -33,7 +35,12 @@ Examples:
 
 Use 'mbvpn servers' to see all available servers with their exact names.
 Use 'mbvpn countries' or 'mbvpn cities' to browse servers by location.`,
-		Args: cobra.ExactArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return fmt.Errorf("a server or location is required. Example: mbvpn connect US. Run 'mbvpn servers' to see available choices")
+			}
+			return cobra.ExactArgs(1)(cmd, args)
+		},
 		Run: func(cmd *cobra.Command, args []string) {
 			if sm.Active() {
 				err := vpn.Connect(args[0])

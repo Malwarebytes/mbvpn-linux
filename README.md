@@ -84,6 +84,9 @@ Disconnect from VPN:
 Check connection status:
 `mbvpn status`
 
+Status shows whether this device has a local login session and lists active
+VPN connections with their server and interface names.
+
 End your session and free up the license seat:
 `mbvpn logout`
 
@@ -92,8 +95,9 @@ End your session and free up the license seat:
 ### Login, logout and license issues
 
 The `mbvpn logout` command attempts to deactivate your device and removes local
-session data. If backend deactivation fails, the license seat may remain in use;
-check the daemon logs with `journalctl -u mbvpnd.service`.
+session data. If backend deactivation cannot be confirmed, the CLI warns that the
+license seat may remain in use. Check the device in your Malwarebytes account or
+contact support; daemon logs are available with `journalctl -u mbvpnd.service`.
 
 Session data is owned by the daemon under `/var/lib/mbvpn/users/<uid>/`, not in
 the user's home directory. Use `mbvpn logout` rather than deleting it manually.

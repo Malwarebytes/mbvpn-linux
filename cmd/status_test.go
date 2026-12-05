@@ -17,8 +17,8 @@ func TestNewStatusCommand(t *testing.T) {
 		t.Errorf("Expected Short to be 'Show the status of the current VPN connection', got '%s'", cmd.Short)
 	}
 
-	expectedLong := `Displays detailed information about the current VPN connection status,
-including connection state, server details, and network configuration.`
+	expectedLong := `Displays the login state and current VPN connections, including each
+server and network interface.`
 	if cmd.Long != expectedLong {
 		t.Errorf("Expected Long to be '%s', got '%s'", expectedLong, cmd.Long)
 	}

@@ -45,10 +45,16 @@ func (c daemonClient) login(params map[string]string) error {
 }
 
 func (c daemonClient) Logout() error {
-	if err := c.call("logout", nil, nil); err != nil {
+	var result struct {
+		DeactivationUnconfirmed bool `json:"deactivation_unconfirmed"`
+	}
+	if err := c.call("logout", nil, &result); err != nil {
 		return err
 	}
 	output.PrintMsg("Logged out; local session removed.", output.MsgSuccess)
+	if result.DeactivationUnconfirmed {
+		output.PrintMsg("Backend deactivation could not be confirmed; the license seat may still be in use. Check the device in your Malwarebytes account or contact support.", output.MsgWarning)
+	}
 	return nil
 }
 func (c daemonClient) Active() bool { return true }
@@ -109,14 +115,27 @@ func (c daemonClient) Connect(selector string) error {
 }
 func (c daemonClient) Disconnect(server string) error {
 	params := map[string]any{"server": server, "all_owned": server == ""}
-	if err := c.call("disconnect", params, nil); err != nil {
+	var result struct {
+		Disconnected *bool `json:"disconnected"`
+	}
+	if err := c.call("disconnect", params, &result); err != nil {
 		return err
 	}
-	output.PrintMsg("Disconnect request completed.", output.MsgSuccess)
+	switch {
+	case result.Disconnected == nil:
+		output.PrintMsg("Disconnect request completed.", output.MsgSuccess)
+	case *result.Disconnected:
+		output.PrintMsg("VPN disconnected.", output.MsgSuccess)
+	case server != "":
+		output.PrintMsg(fmt.Sprintf("No active VPN connection matches %q.", server), output.MsgOutput)
+	default:
+		output.PrintMsg("No active VPN connection.", output.MsgOutput)
+	}
 	return nil
 }
 func (c daemonClient) Status() error {
 	var result struct {
+		LoggedIn    *bool `json:"logged_in"`
 		Connections []struct {
 			ServerName    string `json:"server_name"`
 			InterfaceName string `json:"interface_name"`
@@ -125,12 +144,19 @@ func (c daemonClient) Status() error {
 	if err := c.call("status", nil, &result); err != nil {
 		return err
 	}
+	if result.LoggedIn != nil {
+		if *result.LoggedIn {
+			output.PrintMsg("Session: logged in.", output.MsgOutput)
+		} else {
+			output.PrintMsg("Session: not logged in. Run 'mbvpn login --code <MB-code>' to log in.", output.MsgOutput)
+		}
+	}
 	if len(result.Connections) == 0 {
 		output.PrintMsg("No active connections.", output.MsgOutput)
 		return nil
 	}
 	for _, connection := range result.Connections {
-		output.PrintMsg(fmt.Sprintf("Connected to: %s (%s)", connection.ServerName, connection.InterfaceName), output.MsgSuccess)
+		output.PrintMsg(fmt.Sprintf("Connected to: %s (interface: %s)", connection.ServerName, connection.InterfaceName), output.MsgSuccess)
 	}
 	return nil
 }

@@ -76,7 +76,7 @@ func TestCLIExecution(t *testing.T) {
 			name:        "missing argument",
 			args:        []string{"connect"},
 			exitCode:    1,
-			stderrHas:   []string{"Error:", "1 arg(s), received 0"},
+			stderrHas:   []string{"Error:", "server or location is required", "mbvpn connect US", "mbvpn servers"},
 			stderrLacks: []string{"Usage:"},
 		},
 		{
@@ -201,8 +201,15 @@ func TestCLIDaemonCommandOutput(t *testing.T) {
 		{"connect old daemon", []string{"connect", "US"}, "connect", `{"selector":"US"}`, `{"state":"connected","server":"US"}`, "✔ VPN connected using selection: US\n"},
 		{"connect partial details", []string{"connect", "US"}, "connect", `{"selector":"US"}`, `{"country":"United States","hostname":"vpn01.us.example.com"}`, "✔ VPN connected: United States, Unknown city (vpn01.us.example.com)\n"},
 		{"disconnect all", []string{"disconnect"}, "disconnect", `{"all_owned":true,"server":""}`, `{}`, "✔ Disconnect request completed.\n"},
-		{"disconnect server", []string{"disconnect", "example"}, "disconnect", `{"all_owned":false,"server":"example"}`, `{}`, "✔ Disconnect request completed.\n"},
+		{"disconnect active", []string{"disconnect"}, "disconnect", `{"all_owned":true,"server":""}`, `{"disconnected":true}`, "✔ VPN disconnected.\n"},
+		{"disconnect inactive", []string{"disconnect"}, "disconnect", `{"all_owned":true,"server":""}`, `{"disconnected":false}`, "No active VPN connection.\n"},
+		{"disconnect server", []string{"disconnect", "example"}, "disconnect", `{"all_owned":false,"server":"example"}`, `{"disconnected":false}`, "No active VPN connection matches \"example\".\n"},
 		{"logout", []string{"logout"}, "logout", `null`, `{}`, "✔ Logged out; local session removed.\n"},
+		{"logout warning", []string{"logout"}, "logout", `null`, `{"deactivation_unconfirmed":true}`, "✔ Logged out; local session removed.\n⚠ Backend deactivation could not be confirmed; the license seat may still be in use. Check the device in your Malwarebytes account or contact support.\n"},
+		{"status logged out", []string{"status"}, "status", `null`, `{"logged_in":false,"connections":[]}`, "Session: not logged in. Run 'mbvpn login --code <MB-code>' to log in.\nNo active connections.\n"},
+		{"status logged in", []string{"status"}, "status", `null`, `{"logged_in":true,"connections":[]}`, "Session: logged in.\nNo active connections.\n"},
+		{"status connected", []string{"status"}, "status", `null`, `{"logged_in":true,"connections":[{"server_name":"vpn1","interface_name":"wg0"}]}`, "Session: logged in.\n✔ Connected to: vpn1 (interface: wg0)\n"},
+		{"status old daemon", []string{"status"}, "status", `null`, `{"connections":[]}`, "No active connections.\n"},
 	}
 	for _, tt := range tests {
 		for _, fail := range []bool{false, true} {

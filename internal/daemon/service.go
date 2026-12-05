@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"sync"
 
 	"github.com/malwarebytes/mbvpn-linux/internal/rpc"
@@ -58,7 +60,7 @@ func (s *Service) Handle(ctx context.Context, caller rpc.Caller, request rpc.Req
 		if (params.Code == nil) == (params.Key == nil) {
 			return nil, &rpc.Error{Code: "invalid_request", Message: "exactly one of code or key is required"}
 		}
-		return s.login(caller.UID, params.Code, params.Key)
+		return s.login(ctx, caller.UID, params.Code, params.Key)
 	case "logout":
 		return s.logout(caller.UID)
 	case "connect":
@@ -108,7 +110,12 @@ func (s *Service) newVpn(uid uint32) (session.SessionManager, *vpn.DefaultVpn, e
 	return session.NewDefaultSessionManager(configuration, holocron), vpnService, nil
 }
 
-func (s *Service) login(uid uint32, code, key *string) (any, *rpc.Error) {
+func (s *Service) login(ctx context.Context, uid uint32, code, key *string) (any, *rpc.Error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		return nil, &rpc.Error{Code: "request_cancelled", Message: "request was cancelled"}
+	}
 	sessionService := s.newSession(uid)
 	var err error
 	if key != nil {
@@ -133,7 +140,11 @@ func (s *Service) logout(uid uint32) (any, *rpc.Error) {
 	if err := vpnService.Disconnect(""); err != nil {
 		return nil, userError("logout", err)
 	}
-	if err := sessionService.Logout(); err != nil {
+	err = sessionService.Logout()
+	if errors.Is(err, session.ErrDeactivationUnconfirmed) {
+		return map[string]any{"state": "logged_out", "deactivation_unconfirmed": true}, nil
+	}
+	if err != nil {
 		return nil, userError("logout", err)
 	}
 	return map[string]any{"state": "logged_out"}, nil
@@ -180,20 +191,37 @@ func (s *Service) disconnect(ctx context.Context, uid uint32, server string, all
 	if !allOwned && server == "" {
 		return nil, &rpc.Error{Code: "invalid_request", Message: "connection target is required"}
 	}
-	if err := vpnService.Disconnect(server); err != nil {
+	disconnected, err := vpnService.DisconnectWithResult(server)
+	if err != nil {
 		return nil, userError("disconnect", err)
 	}
-	return map[string]any{"state": "disconnected"}, nil
+	return map[string]any{"state": "disconnected", "disconnected": disconnected}, nil
 }
 
 func (s *Service) status(uid uint32) (any, *rpc.Error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	directory := config.NewDirectoryProvider(s.Paths.UserConfigDir(uid))
+	path, err := directory.GetConfigFile()
+	if err != nil {
+		return nil, internalError("status", err)
+	}
+	loggedIn := false
+	if _, err := os.Stat(path); err == nil {
+		token, err := config.NewYamlConfigProvider(directory).GetInstallationToken()
+		if err != nil {
+			return nil, internalError("status", err)
+		}
+		loggedIn = token != ""
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, internalError("status", err)
+	}
 	store := connections.NewStore(directory)
 	connections, err := store.List()
 	if err != nil {
 		return nil, internalError("status", err)
 	}
-	return map[string]any{"connections": connections}, nil
+	return map[string]any{"connections": connections, "logged_in": loggedIn}, nil
 }
 
 func (s *Service) locations(uid uint32) (any, *rpc.Error) {
