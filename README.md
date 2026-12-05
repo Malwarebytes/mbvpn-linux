@@ -78,6 +78,9 @@ View available servers and locations:
 Connect to a server:
 `mbvpn connect <server>` 
 
+Only one mbvpn connection can be active on the machine at a time. Disconnect it
+before connecting to another server; if another user owns it, ask them to disconnect.
+
 Disconnect from VPN:
 `mbvpn disconnect` 
 

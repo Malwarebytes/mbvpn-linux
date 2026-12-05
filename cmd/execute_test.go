@@ -248,6 +248,9 @@ func TestCLIDaemonCommandOutput(t *testing.T) {
 						response := rpc.Response{ID: request.ID, Result: json.RawMessage(tt.result)}
 						if fail {
 							response.Error = &rpc.Error{Code: "operation_failed", Message: "daemon failure"}
+							if tt.name == "connect" {
+								response.Error = &rpc.Error{Code: "already_connected", Message: "A VPN connection is already active. Disconnect it first."}
+							}
 						}
 						err = rpc.WriteResponse(conn, response)
 					}
@@ -272,7 +275,11 @@ func TestCLIDaemonCommandOutput(t *testing.T) {
 				}
 				if fail {
 					exitErr, ok := err.(*exec.ExitError)
-					if !ok || exitErr.ExitCode() != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "daemon failure") {
+					want := "daemon failure"
+					if tt.name == "connect" {
+						want = "A VPN connection is already active. Disconnect it first."
+					}
+					if !ok || exitErr.ExitCode() != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), want) {
 						t.Errorf("expected failure without success output; err: %v, stdout: %q, stderr: %q", err, stdout.String(), stderr.String())
 					}
 				} else if err != nil || stdout.String() != tt.output || stderr.Len() != 0 {

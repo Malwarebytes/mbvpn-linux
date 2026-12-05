@@ -16,6 +16,7 @@ import (
 	"github.com/malwarebytes/mbvpn-linux/pkg/servers"
 	"github.com/malwarebytes/mbvpn-linux/pkg/session"
 	"github.com/malwarebytes/mbvpn-linux/pkg/vpn"
+	"github.com/malwarebytes/mbvpn-linux/pkg/wireguard"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -166,6 +167,19 @@ func (s *Service) connect(ctx context.Context, uid uint32, selector string) (any
 	defer vpnService.Close()
 	if !sessionService.Active() {
 		return nil, &rpc.Error{Code: "not_authenticated", Message: "there is no active session"}
+	}
+	manager, err := wireguard.NewManager()
+	if err != nil {
+		return nil, internalError("connect", err)
+	}
+	defer manager.Close()
+	connected, err := s.hasActiveConnection(manager.GetDevice)
+	if err != nil {
+		logFailure("connect", err)
+		return nil, &rpc.Error{Code: "internal", Message: "could not check existing VPN connections"}
+	}
+	if connected {
+		return nil, &rpc.Error{Code: "already_connected", Message: "A VPN connection is already active. Disconnect it, or ask its owner to disconnect it, before connecting again."}
 	}
 	selected, err := vpnService.ConnectWithDetails(selector)
 	if err != nil {

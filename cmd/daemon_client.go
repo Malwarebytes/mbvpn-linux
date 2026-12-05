@@ -177,7 +177,7 @@ func (daemonClient) mapError(err error) error {
 			return errors.NewUserError(rpcErr.Message, errors.ErrPermissionDenied)
 		case "invalid_request":
 			return errors.NewUserError(rpcErr.Message, errors.ErrInvalidInput)
-		case "operation_failed":
+		case "operation_failed", "already_connected":
 			return errors.NewUserError(rpcErr.Message, nil)
 		}
 	}
