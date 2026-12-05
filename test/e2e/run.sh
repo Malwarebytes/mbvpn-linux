@@ -16,8 +16,13 @@ go build -o /tmp/mbvpn-e2e/mbvpnd ./cmd/mbvpnd
 env -u MBVPN_TEST_LICENSE_KEY -u MBVPN_TEST_SERVER /tmp/mbvpn-e2e/mbvpnd >/tmp/mbvpn-e2e/daemon.log 2>&1 &
 daemon_pid=$!
 cleanup() {
+    status=$?
     kill "${daemon_pid}" 2>/dev/null || true
     wait "${daemon_pid}" 2>/dev/null || true
+    if [ "${status}" -ne 0 ]; then
+        echo "E2E daemon diagnostics:" >&2
+        grep -E 'msg="(VPN network check (unavailable|discarded after connection changed)|Backend device deactivation failed; the license seat may remain in use)"' /tmp/mbvpn-e2e/daemon.log >&2 || true
+    fi
 }
 trap cleanup EXIT
 

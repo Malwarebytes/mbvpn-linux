@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
@@ -39,12 +40,20 @@ func failureReason(err error) string {
 		return "timeout"
 	case errors.Is(err, remote.ErrorServerResponse):
 		return "backend error"
+	case errors.Is(err, remote.ErrInvalidNetworkDetails):
+		return "invalid backend response"
 	case errors.Is(err, apperrors.ErrInvalidInput):
 		return "invalid input"
 	case errors.Is(err, apperrors.ErrUnauthorized):
 		return "unauthorized"
 	case errors.Is(err, apperrors.ErrNotFound), errors.Is(err, os.ErrNotExist):
 		return "not found"
+	}
+	if _, ok := errors.AsType[*json.SyntaxError](err); ok {
+		return "invalid backend response"
+	}
+	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+		return "invalid backend response"
 	}
 	if _, ok := errors.AsType[*apperrors.NetworkError](err); ok || errors.As(err, &networkError) {
 		return "network error"

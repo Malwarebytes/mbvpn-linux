@@ -138,7 +138,9 @@ func (s *Service) logout(uid uint32) (any, *rpc.Error) {
 	}
 	defer vpnService.Close()
 	s.connectionRevision++
-	if err := vpnService.Disconnect(""); err != nil {
+	err = vpnService.Disconnect("")
+	remote.CloseIdleConnections()
+	if err != nil {
 		return nil, userError("logout", err)
 	}
 	err = sessionService.Logout()
@@ -183,6 +185,7 @@ func (s *Service) connect(ctx context.Context, uid uint32, selector string) (any
 	}
 	s.connectionRevision++
 	selected, err := vpnService.ConnectWithDetails(selector)
+	remote.CloseIdleConnections()
 	if err != nil {
 		return nil, userError("connect", err)
 	}
@@ -208,6 +211,7 @@ func (s *Service) disconnect(ctx context.Context, uid uint32, server string, all
 	}
 	s.connectionRevision++
 	disconnected, err := vpnService.DisconnectWithResult(server)
+	remote.CloseIdleConnections()
 	if err != nil {
 		return nil, userError("disconnect", err)
 	}

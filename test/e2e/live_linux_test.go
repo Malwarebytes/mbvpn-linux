@@ -37,6 +37,7 @@ type liveTest struct {
 	api             remote.Holocron
 	loginAttempted  bool
 	logoutAttempted bool
+	seatReleased    bool
 }
 
 func (s *liveTest) redact(text string) string {
@@ -123,23 +124,35 @@ func (s *liveTest) waitSeatFree() (bool, string) {
 }
 
 func (s *liveTest) cleanup() {
-	if !s.loginAttempted || s.logoutAttempted {
+	if !s.loginAttempted || s.seatReleased {
 		return
 	}
-	// Attempt disconnect even if connect failed partway through.
-	if _, err := s.cli("disconnect"); err != nil {
-		s.t.Error("cleanup: disconnect failed")
-	}
-	if _, err := s.cli("logout"); err != nil {
-		s.t.Error("cleanup: logout failed; manually deactivate the test device")
-		return
+	if !s.logoutAttempted {
+		// Attempt disconnect even if connect failed partway through.
+		if _, err := s.cli("disconnect"); err != nil {
+			s.t.Error("cleanup: disconnect failed")
+		}
+		s.logoutAttempted = true
+		if _, err := s.cli("logout"); err != nil {
+			s.t.Error("cleanup: logout failed; retrying backend deactivation")
+		}
 	}
 	if s.api == nil {
 		s.t.Log("cleanup: could not confirm license release; check the test device manually")
 		return
 	}
+	if free, _ := s.seatStatus(); free {
+		s.t.Log("cleanup: backend confirmed license seat release")
+		return
+	}
+	s.t.Log("cleanup: retrying backend deactivation")
+	if _, err := s.api.DeactivateDevice(s.token); err != nil {
+		s.t.Log("cleanup: backend deactivation retry failed")
+	}
 	if free, status := s.waitSeatFree(); !free {
 		s.t.Errorf("cleanup: could not confirm the license seat was released: %s; manually deactivate the test device", status)
+	} else {
+		s.t.Log("cleanup: backend confirmed license seat release")
 	}
 }
 
@@ -151,7 +164,7 @@ type daemonStatus struct {
 }
 
 func status() (daemonStatus, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	var result daemonStatus
 	err := (rpc.Client{Socket: "/run/mbvpn/mbvpnd.sock"}).Call(ctx, "status", nil, &result)
@@ -291,12 +304,15 @@ func TestLiveVPN(t *testing.T) {
 		t.Fatalf("connect did not report the selected server location: %s", output)
 	}
 	iface := connected.Connections[0].InterfaceName
-	output = s.mustCLI("status", "status")
-	if !strings.Contains(output, "Session: logged in.") || !strings.Contains(output, "Connected to:") || !strings.Contains(output, "interface: "+iface) {
-		t.Fatalf("status did not report the VPN interface: %s", output)
-	}
 	if err := verifyTraffic(iface); err != nil {
 		t.Fatal(err)
+	}
+	output = s.mustCLI("status", "status")
+	if !strings.Contains(output, "Session: logged in.") || !strings.Contains(output, "VPN interface up:") || !strings.Contains(output, "interface: "+iface) {
+		t.Fatalf("status did not report the VPN interface: %s", output)
+	}
+	if !strings.Contains(output, "VPN detected by network check.") {
+		t.Fatalf("status did not confirm VPN connectivity: %s", output)
 	}
 
 	t.Log("Disconnect and release the license seat")
@@ -326,6 +342,7 @@ func TestLiveVPN(t *testing.T) {
 	if free, status := s.waitSeatFree(); !free {
 		t.Fatalf("backend did not confirm the license seat was released: %s; manually deactivate the test device", status)
 	}
+	s.seatReleased = true
 	output = s.mustCLI("status after logout", "status")
 	if !strings.Contains(output, "Session: not logged in.") {
 		t.Fatalf("status did not report the logged-out state: %s", output)

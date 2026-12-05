@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -141,6 +143,42 @@ func TestGetVpnNetworkDetailsTimeout(t *testing.T) {
 	api := NewMockHolocron(server.URL, &MockMachineIdProvider{})
 	if details, err := api.GetVpnNetworkDetails(); err == nil {
 		t.Fatalf("expected timeout, got %+v", details)
+	}
+}
+
+func TestCloseIdleConnections(t *testing.T) {
+	var connections atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"vpnNetworkDetails":{"ip":"203.0.113.1","vpnEnabled":true}}}`))
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			connections.Add(1)
+		}
+	}
+	server.Start()
+	defer server.Close()
+	originalClient := client
+	client = &http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone(), Timeout: time.Second}
+	defer func() {
+		client.CloseIdleConnections()
+		client = originalClient
+	}()
+	api := NewMockHolocron(server.URL, &MockMachineIdProvider{})
+	for range 2 {
+		if _, err := api.GetVpnNetworkDetails(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := connections.Load(); got != 1 {
+		t.Fatalf("connections before route change = %d, want 1", got)
+	}
+	CloseIdleConnections()
+	if _, err := api.GetVpnNetworkDetails(); err != nil {
+		t.Fatal(err)
+	}
+	if got := connections.Load(); got != 2 {
+		t.Fatalf("connections after route change = %d, want 2", got)
 	}
 }
 

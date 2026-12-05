@@ -22,6 +22,7 @@ func TestFailureDiagnostics(t *testing.T) {
 		{apperrors.NewVPNError("add routes", fmt.Errorf("secret: %w", os.ErrPermission)), "permission denied", "add routes"},
 		{apperrors.NewNetworkError("activate device", fmt.Errorf("secret: %w", remote.ErrorServerResponse)), "backend error", "activate device"},
 		{apperrors.NewNetworkError("register device", context.DeadlineExceeded), "timeout", "register device"},
+		{fmt.Errorf("secret: %w", remote.ErrInvalidNetworkDetails), "invalid backend response", ""},
 		{apperrors.NewConfigError("secret-step", errors.New("secret-value")), "configuration error", ""},
 		{apperrors.NewUserError("secret-message", apperrors.ErrNotFound), "not found", ""},
 	}

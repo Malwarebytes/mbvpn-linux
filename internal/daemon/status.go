@@ -12,6 +12,7 @@ import (
 	"github.com/malwarebytes/mbvpn-linux/pkg/connections"
 	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
 	"github.com/malwarebytes/mbvpn-linux/pkg/wireguard"
+	log "github.com/sirupsen/logrus"
 )
 
 type inactiveConnection struct {
@@ -57,6 +58,11 @@ func (s *Service) status(uid uint32) (any, *rpc.Error) {
 	s.mu.Unlock()
 	if err != nil {
 		return nil, internalError("status", err)
+	}
+	if !unchanged {
+		log.WithField("operation", "status").Warn("VPN network check discarded after connection changed")
+	} else if networkErr != nil {
+		log.WithFields(log.Fields{"operation": "status", "reason": failureReason(networkErr)}).Warn("VPN network check unavailable")
 	}
 	if len(current.Connections) > 0 {
 		current.Network = &networkStatus{}
