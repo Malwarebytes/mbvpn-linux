@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -253,15 +254,25 @@ func (api *DefaultHolocron) GetVpnNetworkDetails() (*VpnNetworkDetails, error) {
     `,
 	}
 
-	var response HolocronResponse[VpnNetworkDetailsResponseData]
+	var response HolocronResponse[struct {
+		Details *struct {
+			IP         string `json:"ip"`
+			VPNEnabled *bool  `json:"vpnEnabled"`
+			Geo        Geo    `json:"geo"`
+		} `json:"vpnNetworkDetails"`
+	}]
 	err := api.doRequest("", &requestBody, &response)
 	if err != nil {
 		log.Debugln("Error: `GetVpnNetworkDetails` request")
 		return nil, fmt.Errorf("failed to get VPN network details: %w", err)
 	}
 
+	details := response.Data.Details
+	if details == nil || details.VPNEnabled == nil || net.ParseIP(details.IP) == nil {
+		return nil, fmt.Errorf("invalid VPN network details response")
+	}
 	log.Debugln("Success: `GetVpnNetworkDetails` request")
-	return &response.Data.Details, nil
+	return &VpnNetworkDetails{Ip: details.IP, VpnEnabled: *details.VPNEnabled, Geo: details.Geo}, nil
 }
 
 func (api *DefaultHolocron) GetVpnLocations() (*VpnLocations, error) {
@@ -376,6 +387,9 @@ func (api *DefaultHolocron) doRequest(installationToken string, body *map[string
 	defer response.Body.Close()
 
 	log.Debugf("Holocron response status: %d", response.StatusCode)
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("backend returned HTTP status %d: %w", response.StatusCode, ErrorServerResponse)
+	}
 
 	data, err := io.ReadAll(response.Body)
 	if err != nil {

@@ -135,11 +135,22 @@ func (c daemonClient) Disconnect(server string) error {
 }
 func (c daemonClient) Status() error {
 	var result struct {
-		LoggedIn    *bool `json:"logged_in"`
-		Connections []struct {
+		LoggedIn         *bool `json:"logged_in"`
+		InterfaceChecked bool  `json:"interface_checked"`
+		Connections      []struct {
 			ServerName    string `json:"server_name"`
 			InterfaceName string `json:"interface_name"`
 		} `json:"connections"`
+		Inactive []struct {
+			InterfaceName string `json:"interface_name"`
+			State         string `json:"state"`
+		} `json:"inactive_connections"`
+		Network *struct {
+			VPNEnabled *bool  `json:"vpn_enabled"`
+			IP         string `json:"ip"`
+			Country    string `json:"country"`
+			City       string `json:"city"`
+		} `json:"network"`
 	}
 	if err := c.call("status", nil, &result); err != nil {
 		return err
@@ -153,10 +164,46 @@ func (c daemonClient) Status() error {
 	}
 	if len(result.Connections) == 0 {
 		output.PrintMsg("No active connections.", output.MsgOutput)
-		return nil
 	}
 	for _, connection := range result.Connections {
-		output.PrintMsg(fmt.Sprintf("Connected to: %s (interface: %s)", connection.ServerName, connection.InterfaceName), output.MsgSuccess)
+		if result.InterfaceChecked {
+			output.PrintMsg(fmt.Sprintf("VPN interface up: %s (interface: %s)", connection.ServerName, connection.InterfaceName), output.MsgOutput)
+		} else {
+			output.PrintMsg(fmt.Sprintf("Connected to: %s (interface: %s)", connection.ServerName, connection.InterfaceName), output.MsgSuccess)
+		}
+	}
+	for _, connection := range result.Inactive {
+		switch connection.State {
+		case "missing":
+			output.PrintMsg(fmt.Sprintf("Recorded VPN interface %s no longer exists.", connection.InterfaceName), output.MsgWarning)
+		case "down":
+			output.PrintMsg(fmt.Sprintf("VPN interface %s is down. Run 'mbvpn disconnect' before reconnecting.", connection.InterfaceName), output.MsgWarning)
+		case "unverified":
+			output.PrintMsg(fmt.Sprintf("Cannot verify recorded VPN interface %s; it was not reported as connected.", connection.InterfaceName), output.MsgWarning)
+		}
+	}
+	if result.Network != nil {
+		switch {
+		case result.Network.VPNEnabled == nil:
+			output.PrintMsg("VPN connectivity: unknown (network check unavailable or connection changed).", output.MsgWarning)
+		case *result.Network.VPNEnabled:
+			output.PrintMsg("VPN detected by network check.", output.MsgOutput)
+		default:
+			output.PrintMsg("VPN not detected by network check.", output.MsgWarning)
+		}
+		if result.Network.IP != "" {
+			output.PrintMsg("Observed IP: "+result.Network.IP, output.MsgOutput)
+		}
+		var location []string
+		if result.Network.City != "" {
+			location = append(location, result.Network.City)
+		}
+		if result.Network.Country != "" {
+			location = append(location, result.Network.Country)
+		}
+		if len(location) > 0 {
+			output.PrintMsg("Observed location: "+strings.Join(location, ", "), output.MsgOutput)
+		}
 	}
 	return nil
 }
