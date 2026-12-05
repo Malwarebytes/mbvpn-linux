@@ -20,8 +20,14 @@ const (
 )
 
 var ErrorServerResponse = errors.New("error response from server")
+var ErrInvalidNetworkDetails = errors.New("invalid VPN network details response")
 
 var client = &http.Client{Timeout: time.Second * 10}
+
+// CloseIdleConnections discards connections established before a route change.
+func CloseIdleConnections() {
+	client.CloseIdleConnections()
+}
 
 type Holocron interface {
 	RegisterDevice() (string, error)
@@ -269,7 +275,7 @@ func (api *DefaultHolocron) GetVpnNetworkDetails() (*VpnNetworkDetails, error) {
 
 	details := response.Data.Details
 	if details == nil || details.VPNEnabled == nil || net.ParseIP(details.IP) == nil {
-		return nil, fmt.Errorf("invalid VPN network details response")
+		return nil, ErrInvalidNetworkDetails
 	}
 	log.Debugln("Success: `GetVpnNetworkDetails` request")
 	return &VpnNetworkDetails{Ip: details.IP, VpnEnabled: *details.VPNEnabled, Geo: details.Geo}, nil

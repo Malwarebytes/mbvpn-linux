@@ -3,10 +3,12 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
 	"github.com/malwarebytes/mbvpn-linux/pkg/connections"
 	"github.com/malwarebytes/mbvpn-linux/pkg/wireguard"
+	log "github.com/sirupsen/logrus"
 	"github.com/vishvananda/netlink"
 )
 
@@ -21,6 +24,11 @@ func TestStatusWithWireGuard(t *testing.T) {
 	if os.Getenv("MBVPN_TEST_NETWORK_NAMESPACE") != "1" {
 		t.Skip("requires NET_ADMIN in an isolated network namespace")
 	}
+	var logs bytes.Buffer
+	logger := log.StandardLogger()
+	oldOutput := logger.Out
+	logger.SetOutput(&logs)
+	t.Cleanup(func() { logger.SetOutput(oldOutput) })
 	var mode, requests atomic.Int32
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -216,5 +224,15 @@ func TestStatusWithWireGuard(t *testing.T) {
 	}
 	if remaining, err := store.List(); err != nil || len(remaining) != 1 {
 		t.Fatalf("status modified records: %v, %v", remaining, err)
+	}
+	for _, want := range []string{"VPN network check unavailable", `reason="invalid backend response"`, `reason="backend error"`, "VPN network check discarded after connection changed"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("missing diagnostic %q: %s", want, logs.String())
+		}
+	}
+	for _, secret := range []string{"test-machine-id", "203.0.113.1", connection.DevicePublicKey, connection.PeerPublicKey} {
+		if strings.Contains(logs.String(), secret) {
+			t.Errorf("diagnostic exposed %q", secret)
+		}
 	}
 }
