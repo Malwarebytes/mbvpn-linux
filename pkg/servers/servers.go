@@ -9,13 +9,13 @@ import (
 	"strings"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
+	"github.com/malwarebytes/mbvpn-linux/pkg/errors"
 	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
 )
 
 type ServerStorage interface {
 	Save(locations *remote.VpnLocations) error
 	Get() (*remote.VpnLocations, error)
-	GetByServerName(name string) (*remote.Server, error)
 }
 
 type Selection struct {
@@ -78,29 +78,20 @@ func (s *DefaultServerStorage) Get() (*remote.VpnLocations, error) {
 	return &locations, nil
 }
 
-func (s *DefaultServerStorage) GetByServerName(name string) (*remote.Server, error) {
-	locations, err := s.Get()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get locations: %w", err)
+func Select(locations *remote.VpnLocations, name string) (*Selection, error) {
+	if name == "" {
+		return nil, fmt.Errorf("empty name: %w", errors.ErrNotFound)
 	}
-	selected := Select(locations, name)
-	if selected == nil {
-		return nil, nil
-	}
-	return &selected.Server, nil
-}
-
-func Select(locations *remote.VpnLocations, name string) *Selection {
 	for _, country := range locations.Countries {
 		for _, city := range country.Cities {
 			for _, server := range city.Servers {
 				shortHost, _, _ := strings.Cut(server.Hostname, ".")
 				if strings.EqualFold(server.Hostname, name) || strings.EqualFold(shortHost, name) {
-					return &Selection{Server: server, Country: country.Name, City: city.Name}
+					return &Selection{Server: server, Country: country.Name, City: city.Name}, nil
 				}
 			}
 			if (strings.EqualFold(city.Code, name) || strings.EqualFold(city.Name, name)) && len(city.Servers) > 0 {
-				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}
+				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}, nil
 			}
 		}
 		if strings.EqualFold(country.Code, name) || strings.EqualFold(country.Name, name) {
@@ -112,12 +103,11 @@ func Select(locations *remote.VpnLocations, name string) *Selection {
 			}
 			if len(available) > 0 {
 				city := available[randomInt(len(available))]
-				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}
+				return &Selection{Server: city.Servers[randomInt(len(city.Servers))], Country: country.Name, City: city.Name}, nil
 			}
 		}
 	}
-
-	return nil
+	return nil, fmt.Errorf("no server found for name %q: %w", name, errors.ErrNotFound)
 }
 
 func randomInt(max int) int {

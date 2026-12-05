@@ -2,6 +2,7 @@ package servers
 
 import (
 	"encoding/json"
+	"errors"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/malwarebytes/mbvpn-linux/pkg/config"
+	errs "github.com/malwarebytes/mbvpn-linux/pkg/errors"
 	"github.com/malwarebytes/mbvpn-linux/pkg/remote"
 )
 
@@ -329,116 +331,23 @@ func TestDefaultServerStorage_Get_Errors(t *testing.T) {
 	})
 }
 
-func TestDefaultServerStorage_GetByServerName(t *testing.T) {
-	dirProvider, cleanup := setupTestDir(t)
-	defer cleanup()
-
-	storage := NewDefaultServerStorage(dirProvider)
+func TestSelectWithEmptyName(t *testing.T) {
 	locations := createTestLocations()
-
-	// Save test data
-	err := storage.Save(locations)
-	if err != nil {
-		t.Fatalf("Failed to save test data: %v", err)
+	loc, err := Select(locations, "")
+	if !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("select with empty name should return ErrNotFound, got: %v", err)
+	}
+	if loc != nil {
+		t.Errorf("select with empty name should return nil location, got: %+v", loc)
 	}
 
-	t.Run("Find by full hostname", func(t *testing.T) {
-		server, err := storage.GetByServerName("vpn01.us.example.com")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find server by full hostname")
-		}
-		if server.Hostname != "vpn01.us.example.com" {
-			t.Errorf("Expected hostname 'vpn01.us.example.com', got '%s'", server.Hostname)
-		}
-	})
-
-	t.Run("Find by short hostname", func(t *testing.T) {
-		server, err := storage.GetByServerName("vpn01")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find server by short hostname")
-		}
-		// Should find the first server with hostname starting with "vpn01"
-		if !strings.HasPrefix(server.Hostname, "vpn01") {
-			t.Errorf("Expected hostname starting with 'vpn01', got '%s'", server.Hostname)
-		}
-	})
-
-	t.Run("Find by city code", func(t *testing.T) {
-		server, err := storage.GetByServerName("NYC")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find server by city code")
-		}
-		// Should return a random server from NYC
-	})
-
-	t.Run("Find by city name", func(t *testing.T) {
-		server, err := storage.GetByServerName("New York")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find server by city name")
-		}
-	})
-
-	t.Run("Find by country code", func(t *testing.T) {
-		server, err := storage.GetByServerName("US")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find server by country code")
-		}
-	})
-
-	t.Run("Find by country name", func(t *testing.T) {
-		server, err := storage.GetByServerName("United States")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find server by country name")
-		}
-	})
-
-	t.Run("Find by mixed-case hostname", func(t *testing.T) {
-		server, err := storage.GetByServerName("VPN01.Us.Example.COM")
-		if err != nil {
-			t.Fatalf("GetByServerName should succeed: %v", err)
-		}
-		if server == nil || server.Hostname != "vpn01.us.example.com" {
-			t.Errorf("GetByServerName(%q) = %+v, want vpn01.us.example.com", "VPN01.Us.Example.COM", server)
-		}
-	})
-
-	t.Run("Server not found", func(t *testing.T) {
-		server, err := storage.GetByServerName("nonexistent")
-		if err != nil {
-			t.Fatalf("GetByServerName should not error for non-existent server: %v", err)
-		}
-		if server != nil {
-			t.Error("Should return nil for non-existent server")
-		}
-	})
-
-	t.Run("Empty server name", func(t *testing.T) {
-		server, err := storage.GetByServerName("")
-		if err != nil {
-			t.Fatalf("GetByServerName should not error for empty name: %v", err)
-		}
-		if server != nil {
-			t.Error("Should return nil for empty server name")
-		}
-	})
+	loc, err = Select(locations, "unknown_server")
+	if !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("select with unknown server should return ErrNotFound, got: %v", err)
+	}
+	if loc != nil {
+		t.Errorf("select with unknown server should return nil location, got: %+v", loc)
+	}
 }
 
 func TestSelectReportsLocationOfSelectedServer(t *testing.T) {
@@ -447,19 +356,37 @@ func TestSelectReportsLocationOfSelectedServer(t *testing.T) {
 		selector string
 		country  string
 		city     string
+		hostname string
 	}{
-		{"vpn01.lax.example.com", "United States", "Los Angeles"},
-		{"vpn01", "United States", "New York"},
-		{"NYC", "United States", "New York"},
-		{"New York", "United States", "New York"},
-		{"US", "United States", ""},
-		{"United Kingdom", "United Kingdom", "London"},
+		{"vpn02.us.example.com", "United States", "New York", "vpn02.us.example.com"},
+		{"vpn01.lax.example.com", "United States", "Los Angeles", "vpn01.lax.example.com"},
+		{"vpn01.LAX.example.com", "United States", "Los Angeles", "vpn01.lax.example.com"},
+		{"VPN01.LAX.example.com", "United States", "Los Angeles", "vpn01.lax.example.com"},
+		{"Vpn01.Uk.Example.Com", "United Kingdom", "London", "vpn01.uk.example.com"},
+		{"vpn01", "United States", "New York", "vpn01.us.example.com"},
+		{"VPN01", "United States", "New York", "vpn01.us.example.com"},
+		{"VPN02", "United States", "New York", "vpn02.us.example.com"},
+		{"NYC", "United States", "New York", ""},
+		{"nyc", "United States", "New York", ""},
+		{"lAx", "United States", "Los Angeles", ""},
+		{"New York", "United States", "New York", ""},
+		{"NEW YORK", "United States", "New York", ""},
+		{"LOS ANGELES", "United States", "Los Angeles", ""},
+		{"US", "United States", "", ""},
+		{"us", "United States", "", ""},
+		{"Uk", "United Kingdom", "London", ""},
+		{"united states", "United States", "", ""},
+		{"United Kingdom", "United Kingdom", "London", ""},
+		{"UNITED KINGDOM", "United Kingdom", "London", ""},
 	} {
 		t.Run(tt.selector, func(t *testing.T) {
 			for range 50 {
-				selected := Select(locations, tt.selector)
-				if selected == nil || selected.Country != tt.country || (tt.city != "" && selected.City != tt.city) {
-					t.Fatalf("unexpected selection: %+v", selected)
+				selected, err := Select(locations, tt.selector)
+				if err != nil || selected == nil || selected.Country != tt.country || (tt.city != "" && selected.City != tt.city) {
+					t.Fatalf("unexpected selection: %+v, error: %v", selected, err)
+				}
+				if tt.hostname != "" && selected.Server.Hostname != tt.hostname {
+					t.Fatalf("hostname = %q, want %q", selected.Server.Hostname, tt.hostname)
 				}
 				matched := false
 				for _, country := range locations.Countries {
@@ -479,46 +406,6 @@ func TestSelectReportsLocationOfSelectedServer(t *testing.T) {
 	}
 }
 
-func TestSelectMatchesCaseInsensitively(t *testing.T) {
-	locations := createTestLocations()
-	usServers := []string{"vpn01.us.example.com", "vpn02.us.example.com", "vpn01.lax.example.com"}
-	nycServers := []string{"vpn01.us.example.com", "vpn02.us.example.com"}
-	for _, tt := range []struct {
-		selector string
-		want     []string
-	}{
-		{"VPN01.LAX.EXAMPLE.COM", []string{"vpn01.lax.example.com"}},
-		{"Vpn01.Uk.Example.Com", []string{"vpn01.uk.example.com"}},
-		{"VPN02", []string{"vpn02.us.example.com"}},
-		{"nyc", nycServers},
-		{"lAx", []string{"vpn01.lax.example.com"}},
-		{"new york", nycServers},
-		{"LOS ANGELES", []string{"vpn01.lax.example.com"}},
-		{"us", usServers},
-		{"Uk", []string{"vpn01.uk.example.com"}},
-		{"united states", usServers},
-		{"UNITED KINGDOM", []string{"vpn01.uk.example.com"}},
-	} {
-		t.Run(tt.selector, func(t *testing.T) {
-			for range 50 {
-				selected := Select(locations, tt.selector)
-				if selected == nil {
-					t.Fatalf("Select(%q) = nil, want one of %v", tt.selector, tt.want)
-				}
-				found := false
-				for _, hostname := range tt.want {
-					if selected.Server.Hostname == hostname {
-						found = true
-					}
-				}
-				if !found {
-					t.Fatalf("Select(%q) = %q, want one of %v", tt.selector, selected.Server.Hostname, tt.want)
-				}
-			}
-		})
-	}
-}
-
 func TestSelectSkipsEmptyLocations(t *testing.T) {
 	locations := &remote.VpnLocations{Countries: []remote.Country{
 		{Code: "EMPTY"},
@@ -528,33 +415,16 @@ func TestSelectSkipsEmptyLocations(t *testing.T) {
 		}},
 	}}
 	for _, selector := range []string{"EMPTY", "EMPTYCITY", "missing"} {
-		if got := Select(locations, selector); got != nil {
+		if got, err := Select(locations, selector); err == nil || got != nil {
 			t.Errorf("Select(%q) = %+v, want nil", selector, got)
 		}
 	}
 	for range 50 {
-		selected := Select(locations, "US")
-		if selected == nil || selected.City != "New York" || selected.Server.Hostname != "vpn.example.com" {
+		selected, err := Select(locations, "US")
+		if err != nil || selected == nil || selected.City != "New York" || selected.Server.Hostname != "vpn.example.com" {
 			t.Fatalf("unexpected selection: %+v", selected)
 		}
 	}
-}
-
-func TestDefaultServerStorage_GetByServerName_Errors(t *testing.T) {
-	t.Run("Error when no data saved", func(t *testing.T) {
-		dirProvider, cleanup := setupTestDir(t)
-		defer cleanup()
-
-		storage := NewDefaultServerStorage(dirProvider)
-
-		_, err := storage.GetByServerName("test")
-		if err == nil {
-			t.Error("GetByServerName should fail when no data is saved")
-		}
-		if !strings.Contains(err.Error(), "failed to get locations") {
-			t.Errorf("Expected error about getting locations, got: %v", err)
-		}
-	})
 }
 
 func TestRandomInt(t *testing.T) {
@@ -616,92 +486,4 @@ func TestServerStorage_Interface(t *testing.T) {
 
 	// Interface compliance test - this will fail to compile if interface is not implemented
 	_ = storage
-}
-
-func TestDefaultServerStorage_Integration(t *testing.T) {
-	dirProvider, cleanup := setupTestDir(t)
-	defer cleanup()
-
-	storage := NewDefaultServerStorage(dirProvider)
-	locations := createTestLocations()
-
-	// Full integration test: save, get, and search
-	t.Run("Full workflow", func(t *testing.T) {
-		// 1. Save locations
-		err := storage.Save(locations)
-		if err != nil {
-			t.Fatalf("Failed to save: %v", err)
-		}
-
-		// 2. Verify we can get them back
-		retrieved, err := storage.Get()
-		if err != nil {
-			t.Fatalf("Failed to get: %v", err)
-		}
-
-		// 3. Verify we can search for servers
-		server, err := storage.GetByServerName("vpn01.us.example.com")
-		if err != nil {
-			t.Fatalf("Failed to search: %v", err)
-		}
-		if server == nil {
-			t.Fatal("Should find the server")
-		}
-
-		// 4. Verify data integrity
-		if len(retrieved.Countries) != 2 {
-			t.Errorf("Expected 2 countries, got %d", len(retrieved.Countries))
-		}
-		if server.PublicKey != "test-public-key-1" {
-			t.Errorf("Expected public key 'test-public-key-1', got '%s'", server.PublicKey)
-		}
-	})
-}
-
-// Benchmark tests for performance
-func BenchmarkDefaultServerStorage_Save(b *testing.B) {
-	tempDir := b.TempDir()
-	configDir := filepath.Join(tempDir, "mbvpn")
-	os.MkdirAll(configDir, 0755)
-
-	dirProvider := config.NewDirectoryProvider(tempDir)
-	storage := NewDefaultServerStorage(dirProvider)
-	locations := createTestLocations()
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		storage.Save(locations)
-	}
-}
-
-func BenchmarkDefaultServerStorage_Get(b *testing.B) {
-	tempDir := b.TempDir()
-	configDir := filepath.Join(tempDir, "mbvpn")
-	os.MkdirAll(configDir, 0755)
-
-	dirProvider := config.NewDirectoryProvider(tempDir)
-	storage := NewDefaultServerStorage(dirProvider)
-	locations := createTestLocations()
-	storage.Save(locations) // Setup
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		storage.Get()
-	}
-}
-
-func BenchmarkDefaultServerStorage_GetByServerName(b *testing.B) {
-	tempDir := b.TempDir()
-	configDir := filepath.Join(tempDir, "mbvpn")
-	os.MkdirAll(configDir, 0755)
-
-	dirProvider := config.NewDirectoryProvider(tempDir)
-	storage := NewDefaultServerStorage(dirProvider)
-	locations := createTestLocations()
-	storage.Save(locations) // Setup
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		storage.GetByServerName("vpn01.us.example.com")
-	}
 }

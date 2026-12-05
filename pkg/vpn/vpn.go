@@ -245,9 +245,9 @@ func (vpn *DefaultVpn) ConnectWithDetails(cfg string) (*servers.Selection, error
 	if err != nil {
 		return nil, errors.NewConfigError("get server by name", fmt.Errorf("failed to get locations: %w", err))
 	}
-	selected := servers.Select(locations, cfg)
-	if selected == nil {
-		return nil, errors.NewUserError(fmt.Sprintf("No server or location matches %q. Run 'mbvpn servers', 'mbvpn cities', or 'mbvpn countries' to see available choices.", cfg), errors.ErrNotFound)
+	selected, err := servers.Select(locations, cfg)
+	if err != nil {
+		return nil, errors.NewUserError(fmt.Sprintf("No server or location matches %q. Run 'mbvpn servers', 'mbvpn cities', or 'mbvpn countries' to see available choices.", cfg), err)
 	}
 	server := selected.Server
 
