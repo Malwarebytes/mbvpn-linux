@@ -88,11 +88,13 @@ Check connection status:
 `mbvpn status`
 
 Status shows the calling user's local login session and checks recorded VPN
-interfaces before reporting them as up. For an active interface it also reports
-whether the network check detects VPN traffic, along with the observed IP and
-location. If the check fails, connectivity is unknown; an interface being up
-alone does not guarantee that traffic is protected. The network check describes
-the observed request and does not prove which interface carried it.
+interfaces before reporting them as up. It also reports kernel WireGuard
+interfaces that have no connection record but whose public key matches the
+calling user's key; these are left untouched. For an active interface it also
+reports whether the network check detects VPN traffic, along with the observed
+IP and location. If the check fails, connectivity is unknown; an interface being
+up alone does not guarantee that traffic is protected. The network check
+describes the observed request and does not prove which interface carried it.
 
 End your session and free up the license seat:
 `mbvpn logout`
