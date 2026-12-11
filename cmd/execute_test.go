@@ -214,6 +214,7 @@ func TestCLIDaemonCommandOutput(t *testing.T) {
 		{"status connectivity unknown", []string{"status"}, "status", `null`, `{"interface_checked":true,"connections":[{"server_name":"vpn1","interface_name":"wg0"}],"network":{"vpn_enabled":null}}`, "VPN interface up: vpn1 (interface: wg0)\n⚠ VPN connectivity: unknown (network check unavailable or connection changed).\n"},
 		{"status down", []string{"status"}, "status", `null`, `{"interface_checked":true,"connections":[],"inactive_connections":[{"interface_name":"wg0","state":"down"}]}`, "No active connections.\n⚠ VPN interface wg0 is down. Run 'mbvpn disconnect' before reconnecting.\n"},
 		{"status missing and unverified", []string{"status"}, "status", `null`, `{"interface_checked":true,"connections":[],"inactive_connections":[{"interface_name":"wg0","state":"missing"},{"interface_name":"wg1","state":"unverified"}]}`, "No active connections.\n⚠ Recorded VPN interface wg0 no longer exists.\n⚠ Cannot verify recorded VPN interface wg1; it was not reported as connected.\n"},
+		{"status untracked", []string{"status"}, "status", `null`, `{"interface_checked":true,"connections":[],"untracked_interfaces":["ch-zrh"]}`, "No active connections.\n⚠ WireGuard interface ch-zrh matches this account's key but has no connection record; it was left untouched.\n"},
 		{"status old daemon", []string{"status"}, "status", `null`, `{"connections":[]}`, "No active connections.\n"},
 	}
 	for _, tt := range tests {

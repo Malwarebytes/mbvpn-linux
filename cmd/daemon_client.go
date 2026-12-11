@@ -145,7 +145,8 @@ func (c daemonClient) Status() error {
 			InterfaceName string `json:"interface_name"`
 			State         string `json:"state"`
 		} `json:"inactive_connections"`
-		Network *struct {
+		Untracked []string `json:"untracked_interfaces"`
+		Network   *struct {
 			VPNEnabled *bool  `json:"vpn_enabled"`
 			IP         string `json:"ip"`
 			Country    string `json:"country"`
@@ -181,6 +182,9 @@ func (c daemonClient) Status() error {
 		case "unverified":
 			output.PrintMsg(fmt.Sprintf("Cannot verify recorded VPN interface %s; it was not reported as connected.", connection.InterfaceName), output.MsgWarning)
 		}
+	}
+	for _, name := range result.Untracked {
+		output.PrintMsg(fmt.Sprintf("WireGuard interface %s matches this account's key but has no connection record; it was left untouched.", name), output.MsgWarning)
 	}
 	if result.Network != nil {
 		switch {
